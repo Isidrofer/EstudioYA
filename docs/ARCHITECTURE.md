@@ -1,7 +1,7 @@
 # Arquitectura de EstudioYA
 
 > Documento vivo. Se actualiza en el mismo PR que cambia endpoints, puertos, contratos o reglas.
-> Última actualización: 2026-11-24 · Leyenda de estado: ⬜ planificado · 🟨 en desarrollo · ✅ implementado
+> Última actualización: 2026-12-02 · Leyenda de estado: ⬜ planificado · 🟨 en desarrollo · ✅ implementado
 
 ## Índice
 
@@ -32,10 +32,10 @@ flowchart LR
   A --> DB[(PostgreSQL<br/>host :5433)]
   A -->|publica eventos<br/>outbox| MQ[[RabbitMQ :5672]]
   MQ -->|consume| A
-  A -->|checkout, OAuth| MP[Mercado Pago]
+  A -->|suscripciones| MP[Mercado Pago]
   MP -->|webhooks| A
   A -->|SMTP| M[Email<br/>Mailpit en dev]
-  A -->|archivos| S3[(Almacenamiento S3<br/>documentos de verificación)]
+  A -->|archivos| S3[(Almacenamiento S3<br/>documentos, comprobantes y material)]
 ```
 
 **Un solo proceso, varios roles:** la API también corre los *consumers* de RabbitMQ y el publicador del outbox. Si el volumen lo exige, se pueden separar en un proceso `worker` con el mismo código.
@@ -54,7 +54,7 @@ flowchart LR
 | Datos en el cliente | TanStack Query | 5 | Cache de datos de la API y sesión (`useSession()`); ver §6 "Cliente web" |
 | Base de datos | PostgreSQL | 16 | Extensión `btree_gist` |
 | Mensajería | RabbitMQ | 3.13 | Local en Docker |
-| Pagos | Mercado Pago Marketplace | — | Split de pagos, OAuth de vendedores |
+| Pagos | Mercado Pago Suscripciones | — | Solo para cobrar los planes de los alumnos ([ADR 0003](adr/0003-pago-directo-y-suscripciones.md)). Las clases se pagan por transferencia directa al profesor, fuera de la plataforma |
 | Email | SMTP (Mailpit en dev; Resend o SES en prod) | — | |
 | Archivos | Disco local en desarrollo (`StorageService`); S3-compatible (Cloudflare R2) previsto para producción | — | Almacenamiento **privado**; el código no cambia al migrar |
 | Tiempo real | Socket.IO sobre el gateway de NestJS | — | |
@@ -92,8 +92,9 @@ Cada módulo vive en `apps/api/src/modules/<nombre>/` con su controller, service
 | `teachers` | Solicitud de alta de profesor (datos, materias y precios, certificados). Búsqueda y perfil público (`TeachersController`). Pendiente: ranking real (`rankingScore`) y edición del perfil | ✅ |
 | `storage` | Almacenamiento privado de archivos (disco local en desarrollo) | ✅ |
 | `availability` | Slots de disponibilidad del profesor | ⬜ |
-| `bookings` | Reservas, cupos, cancelaciones, vencimiento de holds | ⬜ |
-| `payments` | Checkout, OAuth de Mercado Pago, webhooks, reembolsos, payouts | ⬜ |
+| `bookings` | Reservas, cupos, cancelaciones, vencimientos, datos de cobro del profesor, aviso y confirmación del pago por transferencia, devoluciones pendientes | ⬜ |
+| `subscriptions` | Planes, checkout y webhooks de Mercado Pago Suscripciones, estado de cada suscripción y beneficios por clave (`EntitlementsService`) | ⬜ |
+| `content` | Material por materia y modelos de examen: subida, revisión del admin y acceso según los beneficios del usuario | ⬜ |
 | `chat` | Conversaciones, mensajes, moderación, reportes | ⬜ |
 | `reviews` | Reseñas y recálculo de puntaje | ⬜ |
 | `support` | FAQ y tickets de contacto, incluida su gestión desde el admin (`/admin/faq`, `/admin/support/tickets`) | 🟨 |
@@ -108,24 +109,29 @@ Las marcadas **(por confirmar)** son una propuesta inicial que el equipo debe va
 
 | ID | Regla | Estado |
 |---|---|---|
-| BR-01 | Comisión de la plataforma: **35 %** (`3500` bps) del precio cobrado. `commissionCents = round(amountCents × 0.35)` (half-up) y `teacherNetCents = amountCents − commissionCents`. Se congela en cada reserva. Implementado en `splitAmount()` de `packages/shared`. | Confirmada |
+| BR-01 | **Sin comisión por las clases.** El alumno paga la clase por **transferencia directa al profesor**, que recibe el 100 %. EstudioYA no procesa, retiene ni distribuye ese dinero: solo registra el estado de la reserva ([ADR 0003](adr/0003-pago-directo-y-suscripciones.md)). El importe (`amountCents`) se congela al reservar. *El código todavía tiene la comisión del 35 % (`splitAmount()` y columnas de comisión en `bookings`); se quita en BE-17.* | Confirmada |
 | BR-02 | Se cobra **por hora**. Importe de la reserva = `round(priceCents × duraciónEnMinutos / 60)`, donde `priceCents` es el precio por hora **por alumno** del slot. | Confirmada |
 | BR-03 | El profesor fija su precio por materia y tipo de clase dentro de un rango. **Hoy el rango está hardcodeado y es PROVISORIO** (`PRICE_RANGE_CENTS` en `packages/shared/src/teacher-rules.ts`): individual $8.000–$25.000 por hora; grupal $4.000–$15.000 por hora **por alumno**. Antes de producción se mueve a `platform_settings` (editable por el admin) con los valores definitivos. Se valida al guardar la solicitud (`422 PRICE_OUT_OF_RANGE`) y se validará al crear slots. Un cambio de rango no afecta slots ni reservas existentes. | Confirmada (valores provisorios) |
 | BR-04 | El precio grupal por alumno debe ser **menor** que el precio individual de la misma materia y profesor. Ya se valida en la solicitud (`422`); si el equipo decide no exigirlo, se quita de `teacher-applications.service.ts`. | (por confirmar) |
 | BR-05 | Clase individual: cupo 1. Clase grupal: `minStudents` y `maxStudents` los define el profesor al crear el slot. | Confirmada |
-| BR-06 | Al reservar se retiene el cupo **10 minutos** (`PENDING_PAYMENT`). Si no se paga, pasa a `EXPIRED` y libera el cupo. | (por confirmar) |
+| BR-06 | Al reservar se retiene el cupo y la reserva queda `PENDING_PAYMENT`: el alumno ve el monto, el alias y el titular del profesor y tiene **60 minutos** (nunca más allá de 2 h antes del inicio) para transferir y avisar ("Ya transferí", opcional). Si vence sin aviso ni confirmación, pasa a `EXPIRED` y libera el cupo. `PENDING_PAYMENT` y `PAYMENT_REPORTED` ocupan cupo. Plazos en `platform_settings` (`booking.paymentWindowMinutes`). | (por confirmar) |
 | BR-07 | No se permiten solapamientos: ni dos slots abiertos de un profesor, ni dos reservas activas de un alumno. Lo garantiza la base de datos. | Confirmada |
 | BR-08 | Solo se puede reseñar una reserva `COMPLETED`, por el alumno que la hizo, una sola vez, con puntaje entero de 1 a 5. Sin edición en el MVP. | Confirmada |
 | BR-09 | Una reserva pasa a `COMPLETED` cuando termina el horario del slot y no hay reclamo abierto. | (por confirmar) |
 | BR-10 | **Ranking de recomendados:** `score = bayes × (1 + w·min(1, horas90d / H)) × (1 − cancelRate)`, con `bayes = (v/(v+m))·R + (m/(v+m))·C` (R = promedio del profesor, v = reseñas, C = promedio global, m = mínimo de reseñas). Parámetros iniciales: `m = 5`, `w = 0.2`, `H = 20 h`. Se recalcula en el job `ratings.recalculate` y se guarda en `teacher_profiles.rankingScore`. | (parámetros por ajustar) |
-| BR-11 | Un profesor solo aparece en búsquedas si está `APPROVED`. Para recibir reservas pagas debe tener la cuenta de Mercado Pago vinculada. | Confirmada |
+| BR-11 | Un profesor solo aparece en búsquedas si está `APPROVED`. Para recibir reservas debe tener cargados su alias y el titular de la cuenta (BR-20). | Confirmada |
 | BR-18 | **Alta de profesores.** Flujo: el usuario se registra (alumno) → completa su solicitud (`DRAFT`: tipo, facultad, carrera, bio, materias con precios) → sube la documentación → la envía (`PENDING`) → un admin la revisa **manualmente** → `APPROVED` (el usuario pasa a `TEACHER`) o `REJECTED` con motivo (puede corregir y reenviar). Documentación obligatoria: *estudiante avanzado* = certificado de alumno regular **y** certificado de materias aprobadas; *graduado* = título. Archivos PDF, JPG o PNG, máx. 5 MB, validados por contenido (no por extensión). Solo el admin puede descargarlos. | Confirmada |
-| BR-12 | El pago al profesor se libera **24 h después** de completada la clase si no hay reclamo (ver riesgo R-01). **El spike BE-07 concluyó que Split 1:1 de Mercado Pago no permite que la plataforma difiera la liberación; el [ADR 0002](adr/0002-pagos-mercado-pago.md) propone reemplazar esta regla.** | (en revisión, ADR 0002) |
-| BR-13 | Política de cancelación: el alumno cancela sin costo hasta **24 h antes** (reembolso total); después, sin reembolso. Si cancela el profesor, reembolso total al alumno. Si una grupal no llega a `minStudents` a las 24 h previas, se cancela y se reembolsa. | (por confirmar) |
-| BR-14 | Chat: solo entre alumno y profesor, habilitado al existir una reserva entre ambos. Se bloquean teléfonos, emails, links y menciones a canales de contacto externos (evitar eludir la comisión). Insultos: el mensaje se bloquea. Todo mensaje bloqueado o marcado queda registrado. | (por confirmar) |
+| BR-12 | **El profesor confirma el pago.** La reserva pasa a `CONFIRMED` solo cuando el profesor confirma que recibió la transferencia (con o sin aviso previo del alumno). El comprobante es opcional y auxiliar. El profesor tiene **24 h** desde el aviso, y nunca más allá del inicio de la clase (`booking.confirmWindowHours`); si llega el inicio sin confirmar, la reserva pasa a `CANCELLED` con `cancelledBy = SYSTEM` y cuenta como cancelación del profesor. Si no recibió el pago, la rechaza con motivo (`REJECTED`) y se libera el cupo. | (por confirmar) |
+| BR-13 | Política de cancelación: el alumno cancela sin costo hasta **24 h antes** (devolución total); después, sin devolución. Si cancela el profesor, devolución total al alumno. Si una grupal no llega a `minStudents` a las 24 h previas, se cancela con devolución. **La devolución la hace el profesor por transferencia:** la reserva queda con `refundDue` y el profesor marca "Devolución hecha". Si no lo hace, el alumno reclama por soporte y el admin puede suspenderlo. | (por confirmar) |
+| BR-14 | Chat: solo entre alumno y profesor, habilitado al existir una reserva entre ambos. Insultos: el mensaje se bloquea. Todo mensaje bloqueado o marcado queda registrado. El bloqueo de teléfonos, emails, links y canales de contacto externos se pensó para proteger la comisión; **sin comisión (ADR 0003) se propone quitarlo** y conservar el filtro de insultos y los reportes. | (por confirmar) |
 | BR-15 | Registro solo para mayores de 18 años: se exige declaración explícita y aceptación de términos; se guarda fecha y versión (`adultDeclaredAt`, `termsAcceptedAt`, `termsVersion`). La versión vigente es `CURRENT_TERMS_VERSION` (`packages/shared`), hoy `0.1-borrador` hasta que un abogado revise los textos. | Confirmada |
 | BR-17 | Todo usuario nuevo es `STUDENT`. El rol `TEACHER` solo se asigna al aprobar una solicitud de profesor (BR-11); `ADMIN` se asigna manualmente en la base. | Confirmada |
 | BR-16 | Todas las fechas se almacenan y transmiten en UTC; la interfaz las muestra en `America/Argentina/Buenos_Aires`. | Confirmada |
+| BR-19 | **Suscripción del alumno:** planes Gratis, Plus y Pro ([PLANES](PLANES.md)). Solo para alumnos; no hay plan pago para profesores. Cobro mensual con Mercado Pago Suscripciones. Los beneficios se activan solo con un estado verificado en el backend (webhook firmado + consulta a Mercado Pago), nunca por la redirección del navegador. Baja en cualquier momento: los beneficios siguen hasta `currentPeriodEnd`. Precios: ⛔ D-09 | (precios por definir) |
+| BR-20 | **Datos de cobro del profesor:** alias (6 a 20 caracteres: letras, números, punto y guion) y titular de la cuenta. No se muestran en el perfil público ni en la búsqueda: solo los ve el alumno de una reserva `PENDING_PAYMENT` o `PAYMENT_REPORTED`. | Confirmada |
+| BR-21 | **Beneficios por clave:** cada beneficio es una clave (`content.full`, `exams.solutions`, `chat.post_class`, `ads.hidden`…) asignada a los planes en la base. El código pregunta por la clave, nunca por el nombre del plan. Ninguna función necesaria para buscar, reservar, pagar o reseñar una clase requiere un plan pago. | Confirmada |
+| BR-22 | **Chat posclase (Pro):** solo con profesores que aceptan consultas y con los que el alumno tuvo una clase `COMPLETED`; ventana de 7 días y hasta 3 consultas por clase; el profesor puede cerrarlo ([PLANES §4](PLANES.md#4-chat-posclase-pro)). | (por confirmar, D-12) |
+| BR-23 | **Sin anuncios al lanzar.** Cuando existan, solo en el plan Gratis y nunca en reserva, datos de transferencia, chat, formularios ni páginas de cuenta ([PLANES §6](PLANES.md#6-anuncios-futuro)). | Confirmada (fecha por definir, D-14) |
 
 ## 6. Reglas de contrato de la API
 
@@ -140,13 +146,13 @@ Reglas obligatorias para todos los endpoints. Los schemas de entrada/salida se d
 5. **IDs:** UUID v4 como string.
 6. **Enums:** strings en MAYÚSCULAS con guion bajo (`PENDING_PAYMENT`). Agregar valores nuevos es compatible; el cliente debe tolerar valores desconocidos.
 7. **Campos nulos:** un campo ausente significa "no enviado"; `null` significa "sin valor". Los `PATCH` solo modifican los campos enviados.
-8. **Prohibido** devolver datos sensibles: `passwordHash`, tokens de Mercado Pago, claves de almacenamiento de documentos.
+8. **Prohibido** devolver datos sensibles: `passwordHash`, tokens de Mercado Pago, claves de almacenamiento de documentos y comprobantes, y el alias del profesor fuera de los casos de BR-20.
 
 ### Autenticación y autorización
 
 9. **Access token** (JWT, 15 min) y **refresh token** (opaco, 30 días, rotativo) viajan en cookies `httpOnly`, `Secure` (en producción), `SameSite=Lax`. No se exponen a JavaScript.
 10. Rutas mutantes (`POST/PUT/PATCH/DELETE`) exigen además el header `X-Requested-With: estudioya` como defensa CSRF básica; el CORS solo permite `WEB_URL`.
-11. Roles: `STUDENT`, `TEACHER`, `ADMIN`. Cada endpoint declara el rol requerido (columna *Acceso* en §7). Un usuario solo accede a sus propios recursos (reservas, chats, pagos) salvo `ADMIN`.
+11. Roles: `STUDENT`, `TEACHER`, `ADMIN`. Cada endpoint declara el rol requerido (columna *Acceso* en §7). Un usuario solo accede a sus propios recursos (reservas, chats, comprobantes, suscripciones) salvo `ADMIN`.
 12. Respuestas: `401` si no hay sesión válida, `403` si hay sesión pero sin permiso, `404` también cuando el recurso existe pero pertenece a otro usuario (no revelar existencia).
 
 ### Cliente web
@@ -198,14 +204,14 @@ Validación (`400`): igual, con `code: "VALIDATION_ERROR"` y `errors: [{ "field"
 
 ### Idempotencia y concurrencia
 
-19. `POST /bookings/:id/checkout` exige el header `Idempotency-Key` (UUID). Repetir la misma clave devuelve la respuesta original; no crea otro cobro.
-20. Los **webhooks de pago** se procesan de forma idempotente (`webhook_events` con clave única `provider + eventKey`) y deben responder `200` rápido; el trabajo pesado va a RabbitMQ.
+19. `POST /subscriptions/checkout` exige el header `Idempotency-Key` (UUID). Repetir la misma clave devuelve la respuesta original; no crea otra suscripción.
+20. Los **webhooks de Mercado Pago** (suscripciones) se procesan de forma idempotente (`webhook_events` con clave única `provider + eventKey`) y deben responder `200` rápido; el trabajo pesado va a RabbitMQ.
 21. La reserva se resuelve en una transacción con bloqueo del slot (ver [DATABASE.md](DATABASE.md#control-de-cupo-en-clases-grupales)). Ante conflicto, `409 SLOT_UNAVAILABLE` o `409 BOOKING_OVERLAP`.
 
 ### Límites
 
 22. Límite de tasa por IP y usuario: login y registro 10/min; formulario de contacto (`POST /support/tickets`) 5/min; resto 120/min; mensajes de chat 30/min. Exceso ⇒ `429` con `Retry-After`.
-23. Tamaño máximo de body JSON: 100 KB. Documentos de verificación: PDF/JPG/PNG, máx. 5 MB, subidos como `multipart/form-data` a la API (que valida el contenido y los guarda en el almacenamiento privado). Excederlo devuelve `413`.
+23. Tamaño máximo de body JSON: 100 KB. Documentos de verificación y comprobantes de pago: PDF/JPG/PNG, máx. 5 MB, subidos como `multipart/form-data` a la API (que valida el contenido y los guarda en el almacenamiento privado). Excederlo devuelve `413`.
 
 ## 7. Endpoints REST
 
@@ -251,10 +257,8 @@ Prefijo `/api/v1`. *Acceso:* **P** público · **S** estudiante · **T** profeso
 | PUT | `/teachers/me/subjects/:subjectId` | T | Define precios (`individualPriceCents`, `groupPriceCents`) dentro del rango | ⬜ |
 | DELETE | `/teachers/me/subjects/:subjectId` | T | Deja de dictar la materia | ⬜ |
 | POST | `/teachers/me/availability` | T | Crea slot (`subjectId`, `classType`, `modality`, `startsAt`, `endsAt`, cupos) | ⬜ |
-| DELETE | `/teachers/me/availability/:slotId` | T | Cancela slot (cancela y reembolsa reservas si las hay) | ⬜ |
-| GET | `/teachers/me/payouts` | T | Cobros liberados y pendientes | ⬜ |
-| POST | `/teachers/me/payment-account/connect` | T | Devuelve la URL de OAuth de Mercado Pago | ⬜ |
-| GET | `/payments/oauth/callback` | T | Callback de OAuth; guarda tokens cifrados | ⬜ |
+| DELETE | `/teachers/me/availability/:slotId` | T | Cancela slot (cancela sus reservas; las ya pagadas quedan con devolución pendiente, BR-13) | ⬜ |
+| GET · PUT | `/teachers/me/payment-info` | T | Lee / guarda alias y titular (`paymentAliasSchema`). Obligatorios para recibir reservas (BR-20) | ⬜ |
 
 > **Nota sobre la búsqueda:** el orden `recommended` usa `rankingScore` (hoy 0 para todos) y desempata por fecha de aprobación. Los órdenes por precio se calculan en memoria sobre filas livianas (id + precios) de los profesores que cumplen los filtros, y recién después se cargan los datos completos de la página pedida. Es suficiente para la beta; si el volumen crece, mover ese paso a SQL. `rankingScore`, el estado y los datos de cobro nunca se exponen.
 
@@ -268,16 +272,39 @@ Prefijo `/api/v1`. *Acceso:* **P** público · **S** estudiante · **T** profeso
 | DELETE | `/teacher-applications/me/documents/:documentId` | U | Borra un documento (`204`) | ✅ |
 | POST | `/teacher-applications/me/submit` | U | Envía a revisión (`PENDING`). Si falta documentación: `422` con el detalle | ✅ |
 
-### Reservas y pagos
+### Reservas y pagos por transferencia
 
 | Método | Ruta | Acceso | Descripción | Estado |
 |---|---|---|---|---|
-| POST | `/bookings` | S | Reserva un slot `{ slotId }`; retiene cupo 10 min | ⬜ |
+| POST | `/bookings` | S | Reserva un slot `{ slotId }`: queda `PENDING_PAYMENT` y devuelve monto, `paymentDueAt`, alias y titular del profesor (BR-06, BR-20) | ⬜ |
 | GET | `/bookings?status=&role=` | S, T | Mis reservas (como alumno o como profesor) | ⬜ |
-| GET | `/bookings/:bookingId` | S, T | Detalle | ⬜ |
-| POST | `/bookings/:bookingId/checkout` | S | Crea la preferencia de pago (requiere `Idempotency-Key`) y devuelve `checkoutUrl` | ⬜ |
-| POST | `/bookings/:bookingId/cancel` | S, T | Cancela según BR-13 | ⬜ |
-| POST | `/payments/webhooks/mercadopago` | P (firma) | Webhook de Mercado Pago; valida la firma `x-signature` | ⬜ |
+| GET | `/bookings/:bookingId` | S, T | Detalle. El alias solo aparece mientras la reserva espera el pago | ⬜ |
+| POST | `/bookings/:bookingId/payment-report` | S | "Ya transferí", con comprobante opcional (`multipart/form-data`, PDF/JPG/PNG, 5 MB). Pasa a `PAYMENT_REPORTED` | ⬜ |
+| GET | `/bookings/:bookingId/payment-proof` | T, A | Descarga el comprobante (solo el profesor de la reserva y admins) | ⬜ |
+| POST | `/bookings/:bookingId/confirm` | T | El profesor confirma que recibió el pago: `CONFIRMED` (BR-12) | ⬜ |
+| POST | `/bookings/:bookingId/reject` | T | El profesor no recibió el pago o rechaza la reserva `{ reason }`: `REJECTED` | ⬜ |
+| POST | `/bookings/:bookingId/cancel` | S, T | Cancela según BR-13 (marca `refundDue` si corresponde) | ⬜ |
+| POST | `/bookings/:bookingId/refund-done` | T | El profesor marca la devolución como hecha | ⬜ |
+
+### Suscripciones y beneficios
+
+| Método | Ruta | Acceso | Descripción | Estado |
+|---|---|---|---|---|
+| GET | `/plans` | P | Planes activos con precio y beneficios (para `/planes`) | ⬜ |
+| POST | `/subscriptions/checkout` | S | `{ planCode }`. Requiere `Idempotency-Key`. Crea la suscripción en Mercado Pago y devuelve `checkoutUrl` | ⬜ |
+| GET | `/subscriptions/me` | S | Plan actual, estado, próxima renovación e historial de cobros | ⬜ |
+| POST | `/subscriptions/me/cancel` | S | Da de baja la renovación; los beneficios siguen hasta `currentPeriodEnd` | ⬜ |
+| GET | `/me/entitlements` | U | Plan actual y claves de beneficios del usuario (BR-21) | ⬜ |
+| POST | `/subscriptions/webhooks/mercadopago` | P (firma) | Webhook de Mercado Pago Suscripciones; valida la firma `x-signature` | ⬜ |
+
+### Contenido
+
+| Método | Ruta | Acceso | Descripción | Estado |
+|---|---|---|---|---|
+| GET | `/subjects/:subjectId/contents` | P | Materiales publicados de una materia (sin archivo) | ⬜ |
+| GET | `/contents/:contentId/preview` | P | Vista previa (`content.preview`) | ⬜ |
+| GET | `/contents/:contentId/file` | U | Material completo o solución según la clave requerida; `403 FEATURE_REQUIRED` si el plan no la incluye | ⬜ |
+| POST | `/contents/:contentId/report` | U | Reporta un material | ⬜ |
 
 ### Reseñas
 
@@ -349,12 +376,11 @@ Broker local en Docker. Se usa solo para trabajo asíncrono que no debe bloquear
 
 | Cola | Routing key(s) | Productor | Consumidor / acción |
 |---|---|---|---|
-| `payments.webhook` | `payment.webhook.received` | `payments` (controller del webhook) | Consulta el pago en Mercado Pago y actualiza `payments` y `bookings` |
-| `bookings.expire` | `booking.hold.created` (con TTL de 10 min → DLX) | `bookings` | Pasa a `EXPIRED` las reservas impagas y libera el cupo |
-| `notifications.email` | `booking.confirmed`, `booking.cancelled`, `booking.reminder`, `payout.released`, `teacher.approved`, `support.ticket.created`, … | varios | Envía el email correspondiente |
+| `subscriptions.webhook` | `subscription.webhook.received` | `subscriptions` (controller del webhook) | Consulta la suscripción y sus pagos en Mercado Pago y actualiza `subscriptions` y `subscription_payments` |
+| `bookings.expire` | `booking.created`, `booking.payment_reported` (con TTL hasta el vencimiento → DLX) | `bookings` | Pasa a `EXPIRED` las reservas sin aviso de pago (BR-06), recuerda al profesor que confirme y cancela las no confirmadas al inicio de la clase (BR-12) |
+| `notifications.email` | `booking.created`, `booking.payment_reported`, `booking.confirmed`, `booking.rejected`, `booking.cancelled`, `booking.reminder`, `subscription.activated`, `subscription.payment_failed`, `subscription.cancelled`, `teacher.approved`, `support.ticket.created`, … | varios | Envía el email correspondiente |
 | `ratings.recalculate` | `review.created`, `booking.completed`, `booking.cancelled` | `reviews`, `bookings` | Recalcula estadísticas y `rankingScore` del profesor |
 | `chat.moderation` | `message.created` | `chat` | Revisión asíncrona de mensajes (patrones que el filtro síncrono no detecta) |
-| `payouts.release` | `payout.scheduled` (con TTL hasta `releaseAt`) | `payments` | Libera el pago al profesor |
 
 **Contrato de los mensajes** (envoltorio común, JSON):
 
@@ -387,8 +413,9 @@ Plantilla completa en [`.env.example`](../.env.example). Nunca se sube `.env`.
 | `RABBITMQ_*`, `RABBITMQ_URL` | Broker |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL` | Sesiones |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Login con Google |
-| `MP_APP_ID`, `MP_CLIENT_SECRET`, `MP_PLATFORM_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_OAUTH_REDIRECT_URL` | Mercado Pago |
-| `TOKEN_ENCRYPTION_KEY` | Cifra los tokens de Mercado Pago de los profesores en la base |
+| `MP_PLATFORM_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Mercado Pago Suscripciones (cuenta de EstudioYA) |
+| `MP_APP_ID`, `MP_CLIENT_SECRET` | Datos de la aplicación de Mercado Pago. SUB-01 confirma si las suscripciones los necesitan |
+| `MP_OAUTH_REDIRECT_URL`, `TOKEN_ENCRYPTION_KEY` | Solo los usa el spike de ADR 0002 (OAuth de vendedores). Se quitan en SUB-01 |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | Email |
 
 ## 11. Seguridad
@@ -400,8 +427,8 @@ Plantilla completa en [`.env.example`](../.env.example). Nunca se sube `.env`.
 - CSRF: toda ruta que modifica datos exige `X-Requested-With: estudioya` (middleware global; los webhooks de pago están exceptuados y se validan por firma). Ver `apps/api/src/common/csrf-header.middleware.ts`.
 - Errores en formato `application/problem+json` mediante un filtro global (`ProblemDetailsFilter`); los errores no controlados se registran con un `traceId` y no exponen detalles.
 - Pendientes de seguridad: verificación de email (`emailVerifiedAt` hoy queda en `null`), recuperación de contraseña, limpieza periódica de refresh tokens vencidos.
-- Tokens de Mercado Pago de los profesores **cifrados** en la base (AES-256-GCM, clave en `TOKEN_ENCRYPTION_KEY`).
-- Webhooks: validar firma `x-signature` y consultar el pago a la API de Mercado Pago antes de confiar en el payload.
+- No se guardan tokens de Mercado Pago de los profesores (ADR 0003). El alias del profesor solo se expone según BR-20. Los **comprobantes de pago** van al almacenamiento privado, se validan por contenido y solo los descargan el profesor de la reserva y los admins.
+- Webhooks: validar firma `x-signature` y consultar la suscripción o el pago a la API de Mercado Pago antes de confiar en el payload. Los beneficios pagos se habilitan solo desde el backend (BR-19).
 - Documentos de verificación en almacenamiento privado: nunca se sirven como archivos estáticos; solo los descarga un `ADMIN` autenticado a través de la API. El tipo se valida por el **contenido** del archivo (firma PDF/PNG/JPG), el nombre original se sanea y la ruta de guardado la genera el servidor (el usuario no la controla).
 - Al aprobar a un profesor, su access token sigue diciendo `STUDENT` hasta que se renueve (máx. 15 min); `GET /auth/me` y el refresh ya devuelven el rol actualizado.
 - Cabeceras de seguridad (helmet), CORS restringido, límite de tasa (§6.22), validación de toda entrada con Zod.
@@ -415,18 +442,23 @@ Plantilla completa en [`.env.example`](../.env.example). Nunca se sube `.env`.
 | # | Tema | Propuesta actual | Quién decide |
 |---|---|---|---|
 | D-01 | Rango de precios por hora (individual y grupal) | **Provisorio hardcodeado** (ver BR-03). Definir los valores finales y pasarlos a `platform_settings` antes de producción | Equipo |
-| D-02 | Reglas BR-04, BR-06, BR-09, BR-12, BR-13, BR-14 marcadas *(por confirmar)* | Las del texto | Equipo |
+| D-02 | Reglas BR-04, BR-06, BR-09, BR-12, BR-13, BR-14 marcadas *(por confirmar)*, incluidos los plazos para transferir (60 min) y para confirmar (24 h) | Las del texto y [ADR 0003 §3](adr/0003-pago-directo-y-suscripciones.md#3-flujo-de-reserva-y-pago-de-una-clase) | Equipo |
 | D-03 | Videollamada | Link externo (Meet/Jitsi) que pega el profesor en el slot | Equipo |
 | D-04 | Verificación de profesores | **Resuelta:** revisión manual del admin (BR-18). Definir plazo de respuesta y criterios de rechazo | Equipo |
-| D-05 | Facturación y situación fiscal de profesores y de la plataforma | Consultar con un contador (ARCA, monotributo) | Contador |
-| D-06 | Términos y condiciones, privacidad (Ley 25.326), Defensa del Consumidor (botón de arrepentimiento) | Consultar con un abogado | Abogado |
+| D-05 | Facturación de las suscripciones (plataforma) y de las clases (cada profesor) | Consultar con un contador (ARCA, monotributo). Preguntas en [ADR 0003 §7](adr/0003-pago-directo-y-suscripciones.md#7-implicancias-legales-y-fiscales-para-pm-03) | Contador |
+| D-06 | Términos y condiciones, términos de la suscripción, privacidad (Ley 25.326), Defensa del Consumidor (botones de baja y de arrepentimiento), disputas de pago, licencia del contenido | Consultar con un abogado | Abogado |
+| D-07 | Agenda del profesor: grilla semanal vs. carga manual | Grilla semanal (ver [BACKLOG](BACKLOG.md)) | Equipo |
+| ~~D-08~~ | ~~Neto del profesor con split~~ | **Obsoleta:** no hay comisión ([ADR 0003](adr/0003-pago-directo-y-suscripciones.md)) | — |
+| D-09 a D-14 | Precios y beneficios de Plus y Pro, origen del contenido, chat posclase, Pase Examen y prueba gratis, anuncios | Ver [PLANES §11](PLANES.md#11-decisiones-pendientes) | Equipo |
 
 ### Riesgos técnicos
 
 | # | Riesgo | Mitigación |
 |---|---|---|
-| R-01 | **Retención del pago hasta completar la clase.** En el modelo split de Mercado Pago, el vendedor suele recibir los fondos según el plazo de liberación de su cuenta; no está confirmado que se pueda diferir hasta que se dicte la clase. Alternativa: cobrar en la cuenta de la plataforma y pagar al profesor después, lo cual implica obligaciones legales y fiscales adicionales. | Spike BE-07 hecho (documentación): **no hay retención controlada por la plataforma en Split 1:1**. Propuesta: MVP con split y riesgo residual mitigado, consulta comercial a Mercado Pago y descartar el cobro centralizado por riesgo legal/fiscal. Detalle, alternativas y pruebas pendientes en sandbox: [ADR 0002](adr/0002-pagos-mercado-pago.md) |
-| R-02 | Evasión de la comisión (acordar clases fuera de la app) | Filtro de contacto en el chat (BR-14), reseñas solo por reservas dentro de la app, incentivos (seguro, reseñas, ranking) |
+| R-01 | ~~Retención del pago hasta completar la clase~~ | **Cerrado por [ADR 0003](adr/0003-pago-directo-y-suscripciones.md):** la plataforma no maneja el dinero de las clases. Historial en [ADR 0002](adr/0002-pagos-mercado-pago.md) |
+| R-02 | Clases acordadas fuera de la app: ya no se pierde comisión, pero sí reseñas, ranking y suscriptores | Que reservar en la app convenga: agenda, recordatorios, reseñas, ranking y beneficios Pro (chat posclase) |
+| R-07 | **Disputas de pago:** el alumno dice que transfirió y el profesor no confirma, o falta una devolución. La plataforma no puede devolver dinero | Comprobante opcional, plazos con vencimiento (BR-06, BR-12), soporte, tasa de rechazos en el perfil y el ranking, suspensión del profesor (BR-11) |
+| R-08 | **Ingresos solo por suscripciones:** cada clase deja $0 y Plus y Pro dependen de tener contenido | Abrir la venta recién con contenido suficiente, medir conversión desde la beta ([PLANES §10](PLANES.md#10-cómo-sabemos-si-funciona)) |
 | R-03 | Doble reserva por concurrencia | Restricciones `EXCLUDE` + transacción con bloqueo (DATABASE.md) |
 | R-04 | Webhooks duplicados o fuera de orden | Idempotencia por `eventKey` y consulta del estado real del pago |
 | R-05 | Pérdida de eventos entre la base y RabbitMQ | Patrón outbox |

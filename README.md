@@ -1,9 +1,9 @@
 # EstudioYA
 
-Plataforma de clases particulares **hecha por estudiantes, para estudiantes**. Un estudiante reserva una clase en el calendario de un profesor (estudiante avanzado o graduado), paga dentro de la app y después puntúa al profesor.
+Plataforma de clases particulares **hecha por estudiantes, para estudiantes**. Un estudiante reserva una clase en el calendario de un profesor (estudiante avanzado o graduado), le paga la clase por transferencia directa y después lo puntúa. Con una suscripción mensual opcional (Plus o Pro) accede a material para estudiar, modelos de examen y consultas posclase.
 
 > **Estado del proyecto:** Fase 0 (fundaciones). Ver el [roadmap](#roadmap) y el [CHANGELOG](#changelog).
-> Última actualización: 2026-11-26
+> Última actualización: 2026-12-02
 
 ## Características previstas
 
@@ -11,8 +11,10 @@ Plataforma de clases particulares **hecha por estudiantes, para estudiantes**. U
 - Búsqueda de profesores por facultad y materia, con filtros de precio, modalidad y puntaje.
 - Clases **individuales** (más caras) y **grupales** (precio por alumno más bajo, más ingreso total para el profesor).
 - Cobro **por hora**; cada profesor fija su precio dentro del rango que define la plataforma.
-- Pagos integrados con **Mercado Pago**. La plataforma retiene el **35 %** de cada cobro.
-- Chat privado alumno ↔ profesor con moderación de lenguaje y bloqueo de datos de contacto.
+- **Pago de clases por transferencia directa al profesor**: al reservar, el alumno ve el alias y el monto, transfiere y el profesor confirma la clase. **EstudioYA no cobra comisión** ([ADR 0003](docs/adr/0003-pago-directo-y-suscripciones.md)).
+- **Suscripción mensual para alumnos** (planes Plus y Pro, con Mercado Pago Suscripciones): material por materia, modelos de examen con soluciones, chat posclase y, más adelante, clases grabadas. Reservar clases sigue siendo gratis. Detalle en [docs/PLANES.md](docs/PLANES.md).
+- Sin anuncios al lanzar; más adelante, anuncios poco invasivos solo en el plan gratuito.
+- Chat privado alumno ↔ profesor con moderación de lenguaje.
 - Puntuación de profesores por parte de los alumnos y ranking de recomendados (puntaje + horas dictadas).
 - FAQ, formulario de contacto/soporte y alta de profesores con verificación.
 
@@ -24,7 +26,7 @@ Plataforma de clases particulares **hecha por estudiantes, para estudiantes**. U
 | Frontend | Next.js (React) · TypeScript · Tailwind CSS · shadcn/ui · TanStack Query |
 | Base de datos | PostgreSQL 16 · Prisma |
 | Mensajería | RabbitMQ (local, Docker) |
-| Pagos | Mercado Pago (Marketplace / split) |
+| Pagos | Clases: transferencia directa al profesor (fuera de la plataforma) · Suscripciones: Mercado Pago Suscripciones |
 | Email (dev) | Mailpit |
 
 Detalle completo, puertos, endpoints y reglas de contrato: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
@@ -55,6 +57,7 @@ estudioya/
 │   ├── ARCHITECTURE.md      # Arquitectura, puertos, endpoints, contratos
 │   ├── DATABASE.md          # Modelo de datos y restricciones
 │   ├── MOCKUPS.md           # Mockups de las pantallas principales (FE-14)
+│   ├── PLANES.md            # Planes de suscripción (Gratis, Plus y Pro) y sus beneficios
 │   └── adr/                 # Decisiones de arquitectura (una por archivo)
 ├── .github/workflows/       # CI
 ├── docker-compose.yml       # PostgreSQL, RabbitMQ, Mailpit
@@ -123,29 +126,32 @@ Instalar en VS Code la extensión **REST Client** (`humao.rest-client`), abrir l
 
 - [x] **Fase 0 · Fundaciones**: decisiones de producto y stack, estructura del monorepo, esquema de base, Docker, documentación inicial
 - [x] **Fase 0 · Entorno local**: dependencias instaladas, infraestructura Docker levantada, primera migración (`init`) aplicada con sus restricciones
-- [ ] **Fase 0 · Pendiente**: repositorio en GitHub con `main` protegida, CI en verde, definir rango de precios y reglas "por confirmar", revisar los mockups (hechos en `/mockups`, ver [docs/MOCKUPS.md](docs/MOCKUPS.md))
+- [ ] **Fase 0 · Pendiente**: repositorio en GitHub con `main` protegida, CI en verde, definir rango de precios y reglas "por confirmar", revisar los mockups (hechos en `/mockups`, ver [docs/MOCKUPS.md](docs/MOCKUPS.md)), aprobar el nuevo modelo de pagos y los planes ([ADR 0003](docs/adr/0003-pago-directo-y-suscripciones.md), [PLANES](docs/PLANES.md))
 - [ ] **Fase 1 · MVP**
   - [x] Backend: conexión a la base, datos de prueba, registro/login/logout/refresh/me, catálogo de facultades y materias
   - [x] Backend: solicitud de alta de profesor (datos, materias con precios, certificados) y revisión manual del admin
   - [x] Backend: FAQ pública y formulario de contacto (tickets de soporte), con su gestión desde el admin
   - [ ] Backend: disponibilidad semanal del profesor y generación de horarios reservables
   - [x] Backend: perfil público y búsqueda de profesores con filtros
-  - [ ] Backend: reserva individual
+  - [ ] Backend: quitar la comisión del 35 % del código y la base (BE-17)
+  - [ ] Backend: reserva individual con pago por transferencia y confirmación del profesor
   - [x] Frontend: base visual (Tailwind CSS, shadcn/ui), layout con header y footer, página de inicio
   - [x] Frontend: cliente de la API con renovación automática de sesión, TanStack Query y `useSession()`
   - [x] Frontend: registro, login, logout y protección de rutas privadas
   - [x] Frontend: mockups navegables de las pantallas principales (`/mockups`)
   - [x] Frontend: catálogo de facultades y materias con buscador (`/explorar`) — FE-04
   - [ ] Frontend: búsqueda de profesores
-- [ ] **Fase 2**: pagos con comisión (Mercado Pago), clases grupales, reseñas y ranking
-- [ ] **Fase 3**: chat con moderación, FAQ, soporte, alta de profesores con verificación, panel admin
+  - [ ] Frontend: reserva con alias y monto, "Ya transferí" y panel del profesor para confirmar pagos
+- [ ] **Fase 2**: suscripciones (planes, cobro recurrente con Mercado Pago, beneficios), contenido inicial y apertura del plan Plus, clases grupales, reseñas y ranking
+- [ ] **Fase 3**: chat con moderación, chat posclase y apertura del plan Pro, FAQ, soporte, alta de profesores con verificación, panel admin
 - [ ] **Fase 4**: pruebas de carga y seguridad, beta cerrada con una facultad
+- [ ] **Futuro**: clases grabadas, anuncios poco invasivos en el plan gratuito
 
 ## Decisiones tomadas
 
 - País de lanzamiento: **Argentina** (ARS, Mercado Pago). Solo **mayores de edad**.
 - Arquitectura: **monolito modular**, no microservicios ([ADR 0001](docs/adr/0001-arquitectura-y-stack.md)).
-- Comisión de la plataforma: **35 %**, descontada del precio publicado (el profesor recibe el 65 %).
+- **Pagos (2026-12-02, [ADR 0003](docs/adr/0003-pago-directo-y-suscripciones.md)):** las clases se pagan por transferencia directa al profesor, que confirma la reserva; **sin comisión** (reemplaza la comisión del 35 % con split de Mercado Pago de [ADR 0002](docs/adr/0002-pagos-mercado-pago.md)). La plataforma se financia con la suscripción mensual de alumnos (Plus y Pro). No hay plan pago para profesores. Sin anuncios al lanzar.
 - Decisiones aún abiertas: ver [docs/ARCHITECTURE.md §12](docs/ARCHITECTURE.md#12-decisiones-y-riesgos-abiertos).
 
 ## Cómo trabajamos
@@ -156,6 +162,7 @@ Ver [CONTRIBUTING.md](CONTRIBUTING.md). El trabajo pendiente, con prioridades y 
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **Nuevo modelo de pagos y monetización.** [ADR 0003](docs/adr/0003-pago-directo-y-suscripciones.md): las clases se pagan por transferencia directa al profesor (alias y monto visibles al reservar, aviso "Ya transferí" opcional y confirmación del profesor), sin comisión; suscripción mensual de alumnos con Mercado Pago Suscripciones; sin anuncios al lanzar. Nuevo [docs/PLANES.md](docs/PLANES.md) con los planes Gratis, Plus y Pro, sus beneficios, etapas y decisiones pendientes (D-09 a D-14). ADR 0002 pasa a *Reemplazada*. Reglas BR-01, BR-06, BR-11, BR-12, BR-13 y BR-14 reescritas y nuevas BR-19 a BR-23; endpoints, colas y riesgos actualizados en ARCHITECTURE. Cambios de base planificados en DATABASE. Backlog reorganizado: BE-07 cerrado, BE-04, BE-08 y FE-10 reescritas, nuevas BE-17, FE-16 a FE-20, SUB-01 a SUB-07, CNT-01 a CNT-05, ADS-01, ADS-02, PM-07 a PM-09. Sin cambios en el código ni en la base todavía (BE-17) |
 | 2026-11-26 | BE-07 · Prueba de pagos contra el sandbox de Mercado Pago: el split 1:1 con Checkout Pro funciona con tarjeta (pago aprobado, comisión de la plataforma aplicada, firma del webhook válida). [ADR 0002](docs/adr/0002-pagos-mercado-pago.md) actualizado con los resultados (§9.4), los pasos de preparación que funcionaron (§9.2: aplicación creada desde una cuenta de prueba Marketplace con API de Preferences, dominio fijo de ngrok porque Mercado Pago no acepta `localhost`) y los problemas encontrados (§9.5). El CLI del spike imprime `init_point` en vez del link de sandbox y avisa si la preferencia sale con `marketplace: NONE`. Sin cambios en la API ni en la base |
 | 2026-11-26 | FE-04 · Catálogo de facultades y materias: página pública `/explorar` con lista de facultades, buscador de materias que ignora mayúsculas y tildes, estados de carga/error/sin resultados, URL compartible (`?facultad=<id o slug>&q=`), hooks `useFaculties()` y `useCatalogSubjects()` en `hooks/use-catalog.ts` y link "Explorar" en el header (escritorio y celular). Sin cambios en la API ni en la base |
 | 2026-11-25 | OPS-01 · CI más completo: ESLint 9 (flat config) con typescript-eslint y eslint-config-next, Prettier (sin formateo masivo todavía), servicio PostgreSQL 16 en el workflow de CI, paso de lint en el CI, plantilla de Pull Request en español, `.gitattributes` con `eol=lf` |
