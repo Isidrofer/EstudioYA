@@ -1,6 +1,7 @@
 # ADR 0002: Pagos con Mercado Pago (spike BE-07)
 
-- **Estado:** Propuesta. La prueba en el entorno de pruebas de Mercado Pago **se ejecutó el 2026-11-26 y funcionó** (§9.4 y §9.5). Falta la aprobación del equipo de los cambios de reglas de la §14.
+- **Estado:** **Reemplazada por [ADR 0003](0003-pago-directo-y-suscripciones.md)** (2026-12-02). El equipo decidió no cobrar comisión por las clases: el alumno le transfiere directamente al profesor y la plataforma se financia con suscripciones. La decisión de la §14 (Split 1:1 con `marketplace_fee`) **no se implementa**. Siguen valiendo como referencia para las suscripciones: credenciales y entorno de pruebas (§5.5), webhooks y firma (§8.2) y la preparación del sandbox (§9.2, sin la parte de Marketplace y OAuth).
+- **Estado anterior:** Propuesta. La prueba en el entorno de pruebas de Mercado Pago se ejecutó el 2026-11-26 y funcionó (§9.4 y §9.5).
 - **Fecha:** 2026-11-24 · actualizado 2026-11-26 con los resultados del sandbox
 - **Tarea:** BE-07 · Spike de pagos (desbloquea BE-08)
 - **Relacionado:** [ADR 0001](0001-arquitectura-y-stack.md), [ARCHITECTURE §5 (BR-01, BR-06, BR-12, BR-13), §6 reglas 19–21, §9, §12 (R-01)](../ARCHITECTURE.md), [DATABASE](../DATABASE.md)
