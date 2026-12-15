@@ -155,10 +155,10 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 - **Depende de:** nada.
 
 ### BE-15 · Tests automáticos · P0 · M
-- [ ] Elegir e instalar el framework (propuesta: Vitest o Jest) para `apps/api` y `packages/shared`.
-- [ ] Tests de: `isPriceInRange`, `missingDocuments`, `detectFileType`, `paymentAliasSchema` y del flujo de auth (registro, login, refresh con reuso de token).
-- [ ] Cuando existan: transiciones de estado de la reserva (BE-04/BE-08) y `EntitlementsService` (SUB-04).
-- [ ] Ejecutarlos en el CI.
+- [x] Elegir e instalar el framework (propuesta: Vitest o Jest) para `apps/api` y `packages/shared`. Elegido **Vitest 5**: TypeScript sin configuración extra y rápido. `npm test` en la raíz.
+- [x] Tests de: `isPriceInRange`, `missingDocuments`, `detectFileType`, `paymentAliasSchema` y del flujo de auth (registro, login, refresh con reuso de token). Auth se prueba sobre `AuthService` real (argon2 y JWT de verdad) con Prisma simulado en memoria.
+- [ ] Cuando existan: transiciones de estado de la reserva (BE-04/BE-08) y `EntitlementsService` (SUB-04). Queda abierto: lo suma quien haga esas tareas.
+- [x] Ejecutarlos en el CI (paso *Tests* en `ci.yml`).
 - **Depende de:** OPS-01 (hecha).
 
 ---
@@ -257,8 +257,8 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 
 ## 11. Orden sugerido
 
-1. **Ahora:** BE-15 · PM-01, PM-02. (PM-09, BE-17, FE-07, FE-20 y BE-13 hechas.)
-2. **Etapa 1 · Reservas con transferencia:** D-07 resuelta → BE-01, BE-02 → BE-04 → BE-08 → FE-10, FE-19. En paralelo: FE-05, FE-06, FE-08, FE-21, BE-05, BE-06.
+1. **Ahora:**· PM-01, PM-02. (PM-09, BE-17, FE-07, FE-20 y BE-15 hechas, salvo los tests de reservas y beneficios, que se suman con BE-04/BE-08 y SUB-04.)
+2. **Etapa 1 · Reservas con transferencia:** D-07 resuelta → BE-01, BE-02 → BE-04 → BE-08 → FE-10, FE-19. En paralelo: FE-05, FE-06, FE-08, BE-13, BE-05, BE-06.
 3. **Etapa 2 · Suscripciones** (sin vender todavía): SUB-01 → SUB-02 → SUB-03, SUB-04, SUB-05 → FE-16, FE-17.
 4. **Etapa 3 · Contenido:** CNT-01 → CNT-02, CNT-03 → FE-18; PM-08 y CNT-04 → **se abre la venta de Plus**.
 5. **Etapa 4 · Comunidad:** BE-09, FE-12 (reseñas y ranking) → BE-10, FE-11 (chat) → SUB-07 → **se abre la venta de Pro**.
