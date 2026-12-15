@@ -1,7 +1,7 @@
 # Arquitectura de EstudioYA
 
 > Documento vivo. Se actualiza en el mismo PR que cambia endpoints, puertos, contratos o reglas.
-> Última actualización: 2026-12-02 · Leyenda de estado: ⬜ planificado · 🟨 en desarrollo · ✅ implementado
+> Última actualización: 2026-12-15 · Leyenda de estado: ⬜ planificado · 🟨 en desarrollo · ✅ implementado
 
 ## Índice
 
@@ -109,7 +109,7 @@ Las marcadas **(por confirmar)** son una propuesta inicial que el equipo debe va
 
 | ID | Regla | Estado |
 |---|---|---|
-| BR-01 | **Sin comisión por las clases.** El alumno paga la clase por **transferencia directa al profesor**, que recibe el 100 %. EstudioYA no procesa, retiene ni distribuye ese dinero: solo registra el estado de la reserva ([ADR 0003](adr/0003-pago-directo-y-suscripciones.md)). El importe (`amountCents`) se congela al reservar. *El código todavía tiene la comisión del 35 % (`splitAmount()` y columnas de comisión en `bookings`); se quita en BE-17.* | Confirmada |
+| BR-01 | **Sin comisión por las clases.** El alumno paga la clase por **transferencia directa al profesor**, que recibe el 100 %. EstudioYA no procesa, retiene ni distribuye ese dinero: solo registra el estado de la reserva ([ADR 0003](adr/0003-pago-directo-y-suscripciones.md)). El importe (`amountCents`) se congela al reservar. La comisión se quitó del código y de la base en BE-17. | Confirmada |
 | BR-02 | Se cobra **por hora**. Importe de la reserva = `round(priceCents × duraciónEnMinutos / 60)`, donde `priceCents` es el precio por hora **por alumno** del slot. | Confirmada |
 | BR-03 | El profesor fija su precio por materia y tipo de clase dentro de un rango. **Hoy el rango está hardcodeado y es PROVISORIO** (`PRICE_RANGE_CENTS` en `packages/shared/src/teacher-rules.ts`): individual $8.000–$25.000 por hora; grupal $4.000–$15.000 por hora **por alumno**. Antes de producción se mueve a `platform_settings` (editable por el admin) con los valores definitivos. Se valida al guardar la solicitud (`422 PRICE_OUT_OF_RANGE`) y se validará al crear slots. Un cambio de rango no afecta slots ni reservas existentes. | Confirmada (valores provisorios) |
 | BR-04 | El precio grupal por alumno debe ser **menor** que el precio individual de la misma materia y profesor. Ya se valida en la solicitud (`422`); si el equipo decide no exigirlo, se quita de `teacher-applications.service.ts`. | (por confirmar) |

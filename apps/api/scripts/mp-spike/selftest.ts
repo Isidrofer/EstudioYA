@@ -32,7 +32,7 @@ test('centavos → pesos', () => {
   assert.throws(() => centsToAmount(-1));
 });
 
-test('preferencia con marketplace_fee = 35 % como MONTO (splitAmount de shared)', () => {
+test('preferencia con marketplace_fee = 35 % como MONTO (splitAmount del spike)', () => {
   const { body, commissionCents, teacherNetBeforeMpFeeCents } = buildMarketplacePreference({
     bookingId: '0b6f3c9e-0000-4000-8000-000000000001',
     title: 'Clase',
