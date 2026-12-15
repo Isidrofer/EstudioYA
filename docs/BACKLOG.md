@@ -1,7 +1,7 @@
 # Backlog de EstudioYA
 
 > Lista de trabajo para el equipo. Cualquiera puede tomar tareas **sin esperar** a que otra persona esté conectada.
-> Última actualización: 2026-12-02 · Antes de empezar leer: [README](../README.md) → [ARCHITECTURE](ARCHITECTURE.md) → [DATABASE](DATABASE.md) → [PLANES](PLANES.md).
+> Última actualización: 2026-12-15 · Antes de empezar leer: [README](../README.md) → [ARCHITECTURE](ARCHITECTURE.md) → [DATABASE](DATABASE.md) → [PLANES](PLANES.md).
 
 ## 1. Estado actual
 
@@ -19,10 +19,10 @@
 - Frontend (FE-04): catálogo de facultades y materias con buscador en `/explorar`.
 - Frontend (FE-14): mockups navegables de las pantallas principales en `/mockups` (ver [MOCKUPS](MOCKUPS.md)). La pantalla de pago quedó desactualizada por el cambio de modelo (FE-20).
 - Spike de pagos (BE-07): cerrado. Su decisión fue reemplazada por ADR 0003; lo aprendido sobre webhooks y firma se reutiliza en SUB-01.
+- Nuevo modelo de pagos y planes aprobado (PM-09): ADR 0003 y PLANES mergeados.
+- Base preparada para pagos por transferencia (BE-17): sin comisión en el código ni en la base, estados `PAYMENT_REPORTED` y `REJECTED`, alias y titular del profesor, `paymentAliasSchema` y `BOOKING_STATUSES` en `packages/shared`.
 
 **Todavía no existe:** búsqueda de profesores en la web, agenda y reservas, confirmación de pagos por transferencia, suscripciones, contenido premium, chat y reseñas.
-
-**Desactualizado en el código (se corrige en BE-17):** la base y `packages/shared` todavía tienen la comisión del 35 % (`splitAmount()`, `commissionCents`, `payouts`) y los campos de OAuth de Mercado Pago del profesor.
 
 ## 2. Cómo trabajar con este backlog
 
@@ -75,7 +75,7 @@
 
 ## 5. Listo para tomar ahora (P0)
 
-Estas tareas **no dependen de nadie más**. Sugerencia de reparto: una persona en BE-17 y BE-15, otra en FE-20 y FE-07, y la tercera en PM-09, PM-01 y PM-02.
+Estas tareas **no dependen de nadie más**. Sugerencia de reparto: una persona en BE-15 y BE-13, otra en FE-20 y FE-07, y la tercera en PM-01 y PM-02.
 
 ### ✅ FE-01 · Base visual del frontend · P0 · M
 - [x] Configurar Tailwind CSS y una librería de componentes (propuesta: shadcn/ui), tipografía y paleta de colores.
@@ -124,22 +124,23 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 - [x] Agregar un servicio PostgreSQL al workflow (hará falta para los tests de la API).
 - [x] Plantilla de Pull Request (`.github/pull_request_template.md`) con la definición de "hecho".
 
-### PM-09 · Aprobar el nuevo modelo de pagos y los planes · P0 · S
-- [ ] Revisar en equipo [ADR 0003](adr/0003-pago-directo-y-suscripciones.md) y [PLANES](PLANES.md) y aprobar el PR que los agrega.
-- [ ] Resolver o fechar D-02 (plazos de pago y confirmación) y D-09/D-10 (precios y beneficios de lanzamiento).
+### ✅ PM-09 · Aprobar el nuevo modelo de pagos y los planes · P0 · S
+- [x] Revisar en equipo [ADR 0003](adr/0003-pago-directo-y-suscripciones.md) y [PLANES](PLANES.md) y aprobar el PR que los agrega (PR #14).
+- [x] Resolver o fechar D-02 (plazos de pago y confirmación) y D-09/D-10 (precios y beneficios de lanzamiento).
 - **Criterio:** ADR 0003 mergeado; decisiones anotadas en la tabla de §4.
 
-### BE-17 · Quitar la comisión y preparar la base para pagos por transferencia · P0 · M
-- [ ] Migración nueva (por ejemplo `direct_transfer_payments`), sin editar las ya aplicadas:
+### ✅ BE-17 · Quitar la comisión y preparar la base para pagos por transferencia · P0 · M
+- [x] Migración nueva `20261215120000_direct_transfer_payments` (por ejemplo `direct_transfer_payments`), sin editar las ya aplicadas:
   - `bookings`: quitar `commissionBps`, `commissionCents` y `teacherNetCents`, y reemplazar el `CHECK bookings_amounts` por `amountCents >= 0`. Renombrar `holdExpiresAt` → `paymentDueAt`. Agregar `paymentReportedAt`, `confirmedAt`, `rejectedAt`, `rejectionReason`, `refundDue`, `refundDoneAt` y los datos del comprobante opcional (clave de almacenamiento, tipo y tamaño).
   - `BookingStatus`: agregar `PAYMENT_REPORTED` y `REJECTED`. Actualizar la restricción `bookings_no_student_overlap` y el conteo de cupo para que `PAYMENT_REPORTED` también cuente como activa.
   - `teacher_profiles`: quitar `mpUserId`, `mpAccessTokenEnc`, `mpRefreshTokenEnc` y `mpConnectedAt`; agregar `paymentAlias` y `paymentHolderName`.
   - Borrar `payouts`, `payments` y los enums `PayoutStatus` y `PaymentStatus` (los cobros de suscripciones tendrán sus tablas en SUB-02).
-- [ ] `packages/shared`: quitar `PLATFORM_COMMISSION_BPS` y `splitAmount()`; reemplazar `BOOKING_HOLD_MINUTES` por `BOOKING_PAYMENT_WINDOW_MINUTES` (60) y `BOOKING_CONFIRM_WINDOW_HOURS` (24); agregar `paymentAliasSchema` (6 a 20 caracteres: letras, números, punto y guion) y `BOOKING_STATUSES`.
-- [ ] Quitar el uso de `splitAmount` en `apps/web/src/app/mockups/reservar/page.tsx` (o hacerlo junto con FE-20).
-- [ ] `docs/DATABASE.md`: pasar la sección "Cambios planificados" al modelo vigente.
+  - Extra: `CHECK` para que un rechazo tenga motivo, que el comprobante tenga sus tres datos (máx. 5 MB) y que "Devolución hecha" exija `refundDue`.
+- [x] `packages/shared`: quitar `PLATFORM_COMMISSION_BPS` y `splitAmount()`; reemplazar `BOOKING_HOLD_MINUTES` por `BOOKING_PAYMENT_WINDOW_MINUTES` (60) y `BOOKING_CONFIRM_WINDOW_HOURS` (24); agregar `paymentAliasSchema` (6 a 20 caracteres: letras, números, punto y guion) y `BOOKING_STATUSES`. Extra: `ACTIVE_BOOKING_STATUSES`, `PAYMENT_INFO_VISIBLE_STATUSES`, `isActiveBookingStatus()` y `teacherPaymentInfoSchema` (alias + titular, para BE-13), en `schemas/booking.ts`.
+- [x] Quitar el uso de `splitAmount` en `apps/web/src/app/mockups/reservar/page.tsx` (cambio mínimo: plazo de 60 min y nota sin comisión; el rediseño sigue en FE-20). El spike de Mercado Pago (`apps/api/scripts/mp-spike/`) conserva una copia local de `splitAmount` como referencia histórica.
+- [x] `docs/DATABASE.md`: pasar la sección "Cambios planificados" al modelo vigente.
 - **Criterio:** `npm run db:validate`, `typecheck` y `lint` en verde; la migración se aplica sobre una base limpia y sobre una con datos del seed.
-- **Depende de:** PM-09.
+- **Depende de:** PM-09 (hecha).
 
 ### FE-20 · Actualizar los mockups al nuevo modelo · P0 · M
 - [ ] `/mockups/reservar`: sin contador de 10 min ni botón a Mercado Pago. Muestra monto, alias y titular con botón "Copiar", plazo para transferir, botón "Ya transferí" con comprobante opcional y aviso "El profesor confirma tu pago".
@@ -147,7 +148,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 - [ ] Nueva pantalla del profesor: reservas por confirmar (confirmar, rechazar con motivo, ver comprobante) y carga del alias.
 - [ ] Nuevas pantallas: `/mockups/planes` (comparación Gratis, Plus y Pro), `/mockups/mi-plan` y `/mockups/biblioteca` (material con vista previa y bloqueo por plan).
 - [ ] Actualizar [MOCKUPS.md](MOCKUPS.md).
-- **Depende de:** nada (se puede hacer mientras se aprueba PM-09).
+- **Depende de:** nada.
 
 ### BE-15 · Tests automáticos · P0 · M
 - [ ] Elegir e instalar el framework (propuesta: Vitest o Jest) para `apps/api` y `packages/shared`.
@@ -197,7 +198,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | BE-13 | **Gestión del perfil del profesor:** `PATCH /teachers/me`, editar materias y precios después de aprobado, foto de perfil, opción "Acepto consultas posclase" | P1 | M | — |
 | BE-14 | **Auth completa:** verificación de email, recuperar contraseña, login con Google | P1 | L | BE-06 |
 | BE-16 | **Deuda técnica:** limpieza periódica de refresh tokens vencidos; implementación S3/R2 del `StorageService`; unificar la respuesta del registro con email repetido (hoy permite saber si un email existe) | P2 | M | — |
-| BE-17 | Quitar la comisión y preparar la base para pagos por transferencia (ver §5) | P0 | M | PM-09 |
+| BE-17 | ✅ Quitar la comisión y preparar la base para pagos por transferencia (ver §5) | P0 | M | PM-09 |
 
 ## 8. Suscripciones y contenido premium
 
@@ -245,13 +246,13 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 | PM-06 | Redactar el contenido de la FAQ y los textos legales (incluye cómo funciona el pago por transferencia y los términos de la suscripción) | P1 | M | — |
 | PM-07 | Validar precios y beneficios de Plus y Pro con una encuesta a alumnos de la beta; definir las métricas de [PLANES §10](PLANES.md#10-cómo-sabemos-si-funciona) | P1 | S | PM-05 |
 | PM-08 | Conseguir autores y el contenido inicial (D-11) | P2 | L | PM-05 |
-| PM-09 | Aprobar el nuevo modelo de pagos y los planes (ver §5) | P0 | S | — |
+| PM-09 | ✅ Aprobar el nuevo modelo de pagos y los planes (ver §5) | P0 | S | — |
 
 ---
 
 ## 11. Orden sugerido
 
-1. **Ahora:** PM-09 (aprobar ADR 0003 y PLANES) · BE-17 · FE-20 · BE-15 · FE-07 · PM-01, PM-02.
+1. **Ahora:** FE-20 · BE-15 · FE-07 · BE-13 · PM-01, PM-02. (PM-09 y BE-17 hechas.)
 2. **Etapa 1 · Reservas con transferencia:** D-07 resuelta → BE-01, BE-02 → BE-04 → BE-08 → FE-10, FE-19. En paralelo: FE-05, FE-06, FE-08, BE-13, BE-05, BE-06.
 3. **Etapa 2 · Suscripciones** (sin vender todavía): SUB-01 → SUB-02 → SUB-03, SUB-04, SUB-05 → FE-16, FE-17.
 4. **Etapa 3 · Contenido:** CNT-01 → CNT-02, CNT-03 → FE-18; PM-08 y CNT-04 → **se abre la venta de Plus**.

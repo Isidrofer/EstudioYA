@@ -6,3 +6,4 @@ export * from './schemas/catalog';
 export * from './schemas/teacher';
 export * from './schemas/teacher-search';
 export * from './schemas/support';
+export * from './schemas/booking';

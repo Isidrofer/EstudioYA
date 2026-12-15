@@ -16,7 +16,22 @@ import {
   randomBytes,
   timingSafeEqual,
 } from 'node:crypto';
-import { CURRENCY, PLATFORM_COMMISSION_BPS, splitAmount } from '@estudioya/shared';
+import { CURRENCY } from '@estudioya/shared';
+
+/**
+ * Comisión del modelo con split (ADR 0002, reemplazado por ADR 0003). Desde BE-17 ya no existe en
+ * `@estudioya/shared`: se copia acá para que el spike siga funcionando como referencia histórica.
+ */
+const PLATFORM_COMMISSION_BPS = 3500;
+
+/** Comisión y neto del profesor en centavos. Redondeo half-up; el profesor recibe el resto. */
+function splitAmount(
+  amountCents: number,
+  commissionBps: number = PLATFORM_COMMISSION_BPS,
+): { commissionCents: number; teacherNetCents: number } {
+  const commissionCents = Math.round((amountCents * commissionBps) / 10_000);
+  return { commissionCents, teacherNetCents: amountCents - commissionCents };
+}
 
 export const MP_API_URL = 'https://api.mercadopago.com';
 

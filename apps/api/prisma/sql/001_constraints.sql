@@ -3,6 +3,10 @@
 --   2) pegar este archivo al final de prisma/migrations/<fecha>_init/migration.sql
 --   3) npm run db:migrate
 -- Los nombres de columna van entre comillas porque Prisma las crea en camelCase.
+--
+-- HISTÓRICO para "bookings": la migración 20261215120000_direct_transfer_payments (BE-17)
+-- reemplazó bookings_no_student_overlap, bookings_one_active_per_student_slot y bookings_amounts.
+-- Las restricciones vigentes de "bookings" están en esa migración y en docs/DATABASE.md.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
