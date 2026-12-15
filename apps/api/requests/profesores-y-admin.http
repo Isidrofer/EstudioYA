@@ -36,8 +36,8 @@ X-Requested-With: estudioya
 
 { "email": "profe@ejemplo.com", "password": "una-clave-larga-123" }
 
-### 3. Crear/actualizar la solicitud (REEMPLAZAR los ids). Precios en CENTAVOS: 1200000 = $12.000
-# Rangos provisorios por hora: individual $8.000–$25.000 · grupal (por alumno) $4.000–$15.000
+### 3. Crear/actualizar la solicitud (REEMPLAZAR los ids). Precios en CENTAVOS: 1500000 = $15.000
+# Rangos por hora (D-01): individual $12.500–$25.000 · grupal (por alumno) $8.000–$15.000
 PUT {{baseUrl}}/teacher-applications/me
 Content-Type: application/json
 X-Requested-With: estudioya
@@ -50,8 +50,8 @@ X-Requested-With: estudioya
   "subjects": [
     {
       "subjectId": "REEMPLAZAR-ID-MATERIA",
-      "individualPriceCents": 1200000,
-      "groupPriceCents": 700000
+      "individualPriceCents": 1500000,
+      "groupPriceCents": 900000
     }
   ]
 }
@@ -153,8 +153,8 @@ GET {{baseUrl}}/teachers
 ### Filtrar por facultad y materia
 GET {{baseUrl}}/teachers?facultyId=REEMPLAZAR-ID-FACULTAD&subjectId=REEMPLAZAR-ID-MATERIA
 
-### Clases individuales entre $8.000 y $12.000, más baratos primero
-GET {{baseUrl}}/teachers?classType=INDIVIDUAL&minPrice=800000&maxPrice=1200000&sort=price_asc
+### Clases individuales entre $12.500 y $15.000, más baratos primero
+GET {{baseUrl}}/teachers?classType=INDIVIDUAL&minPrice=1250000&maxPrice=1500000&sort=price_asc
 
 ### Mejor puntuados, con al menos 4 estrellas, segunda página
 GET {{baseUrl}}/teachers?minRating=4&sort=rating_desc&page=2&pageSize=10

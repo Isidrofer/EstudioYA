@@ -152,7 +152,7 @@ function StepSubjects() {
       </button>
       <DesignNote>
         el error en rojo usa <code>isPriceInRange</code> de <code>@estudioya/shared</code>; los límites salen de{" "}
-        <code>PRICE_RANGE_CENTS</code> (provisorios, D-01). El grupal debe ser menor que el individual (BR-04).
+        <code>PRICE_RANGE_CENTS</code> (definitivos, D-01). El grupal debe ser menor que el individual (BR-04).
       </DesignNote>
     </div>
   );

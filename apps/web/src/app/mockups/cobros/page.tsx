@@ -194,7 +194,7 @@ export default function CobrosMockupPage() {
           de confirmar se pide una segunda confirmación: &quot;¿Ves {"<monto>"} de {"<alumno>"} en tu cuenta?&quot;.
         </DesignNote>
         <DesignNote>
-          plazo para confirmar: {BOOKING_CONFIRM_WINDOW_HOURS} h desde el aviso y nunca después del inicio de la clase (BR-12, por confirmar en D-02). Si llega el inicio sin
+          plazo para confirmar: {BOOKING_CONFIRM_WINDOW_HOURS} h desde el aviso y nunca después del inicio de la clase (BR-12, confirmado en D-02). Si llega el inicio sin
           confirmar, la reserva se cancela y cuenta como cancelación del profesor.
         </DesignNote>
         <DesignNote>
