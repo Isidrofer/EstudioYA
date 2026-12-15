@@ -2,13 +2,14 @@ import type { ClassType } from './constants';
 
 /**
  * RANGO DE PRECIOS (en centavos de ARS, por hora; el grupal es POR ALUMNO). Ver BR-03.
- *  - Individual: DEFINITIVO, decidido en D-01 (PM-01): $12.500 a $25.000 por hora.
- *  - Grupal: sigue PROVISORIO hasta que el equipo lo defina.
+ * Valores definitivos, decididos en D-01 (PM-01):
+ *  - Individual: $12.500 a $25.000 por hora.
+ *  - Grupal: $8.000 a $15.000 por hora, por alumno.
  * Hardcodeado por ahora; BE-12 lo pasa a la tabla `platform_settings` (editable por el admin).
  */
 export const PRICE_RANGE_CENTS = {
   INDIVIDUAL: { min: 1_250_000, max: 2_500_000 }, // $12.500 a $25.000 por hora
-  GROUP: { min: 400_000, max: 1_500_000 }, // $4.000 a $15.000 por hora, por alumno (provisorio)
+  GROUP: { min: 800_000, max: 1_500_000 }, // $8.000 a $15.000 por hora, por alumno
 } as const satisfies Record<ClassType, { min: number; max: number }>;
 
 export const isPriceInRange = (classType: ClassType, cents: number): boolean => {

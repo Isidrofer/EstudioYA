@@ -8,6 +8,12 @@ describe('PRICE_RANGE_CENTS', () => {
     expect(isPriceInRange('INDIVIDUAL', 1_250_000)).toBe(true);
   });
 
+  it('grupal: $8.000 a $15.000 por hora, por alumno (D-01)', () => {
+    expect(PRICE_RANGE_CENTS.GROUP).toEqual({ min: 800_000, max: 1_500_000 });
+    expect(isPriceInRange('GROUP', 799_999)).toBe(false);
+    expect(isPriceInRange('GROUP', 800_000)).toBe(true);
+  });
+
   it('el máximo grupal por alumno no supera el individual (si no, BR-04 nunca se podría cumplir)', () => {
     expect(PRICE_RANGE_CENTS.GROUP.max).toBeLessThanOrEqual(PRICE_RANGE_CENTS.INDIVIDUAL.max);
     expect(PRICE_RANGE_CENTS.GROUP.min).toBeLessThan(PRICE_RANGE_CENTS.INDIVIDUAL.min);

@@ -63,11 +63,11 @@ sequenceDiagram
 - `PENDING_PAYMENT` y `PAYMENT_REPORTED` **ocupan cupo** y cuentan para impedir solapamientos del alumno.
 - **Alternativa descartada por ahora:** se evaluó que el profesor acepte primero y el alumno pague después, pero agrega un paso y demora la reserva. Queda como alternativa si hay muchos rechazos después de pagar (revisar con datos de la beta).
 
-### 3.2 Plazos (por confirmar, D-02; valores en `platform_settings`)
+### 3.2 Plazos (confirmados en D-02; valores en `platform_settings`)
 
-| Plazo | Propuesta | Qué pasa al vencer |
+| Plazo | Valor | Qué pasa al vencer |
 |---|---|---|
-| Para transferir y avisar (`booking.paymentWindowMinutes`) | **60 min** desde la reserva, y nunca después de 2 h antes del inicio | `EXPIRED`, libera el cupo |
+| Para transferir y avisar (`booking.paymentWindowMinutes`) | **10 min** desde la reserva, y nunca después de 2 h antes del inicio (la propuesta original era 60 min) | `EXPIRED`, libera el cupo |
 | Para que el profesor confirme (`booking.confirmWindowHours`) | **24 h** desde el aviso, y nunca después del inicio de la clase | Recordatorios al profesor. Si llega el inicio sin confirmar: `CANCELLED` con `cancelledBy = SYSTEM` y motivo "el profesor no confirmó el pago". Cuenta como cancelación del profesor (BR-10) y el alumno puede reclamar la devolución por soporte |
 
 ### 3.3 Reglas que acompañan el cambio

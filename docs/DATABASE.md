@@ -60,7 +60,7 @@ La base no puede contar cupos por sí sola. Al reservar se hace, dentro de **una
 
 1. `SELECT … FROM availability_slots WHERE id = $1 FOR UPDATE` (bloquea el slot).
 2. Contar reservas activas del slot (`ACTIVE_BOOKING_STATUSES` de `packages/shared`: `PENDING_PAYMENT`, `PAYMENT_REPORTED` y `CONFIRMED`). Si `count >= maxStudents` ⇒ error `SLOT_UNAVAILABLE`.
-3. Insertar la reserva en `PENDING_PAYMENT` con `paymentDueAt` según BR-06 (`BOOKING_PAYMENT_WINDOW_MINUTES` = 60 min, nunca después de 2 h antes del inicio).
+3. Insertar la reserva en `PENDING_PAYMENT` con `paymentDueAt` según BR-06 (`BOOKING_PAYMENT_WINDOW_MINUTES` = 10 min, nunca después de 2 h antes del inicio).
 
 Una reserva `PENDING_PAYMENT` vencida pasa a `EXPIRED` por el job `bookings.expire` y libera el cupo. `PAYMENT_REPORTED` no vence: espera la confirmación del profesor (BR-12).
 
@@ -77,9 +77,9 @@ Una reserva `PENDING_PAYMENT` vencida pasa a `EXPIRED` por el job `bookings.expi
 
 | Clave | Valor (JSON) | Ejemplo |
 |---|---|---|
-| `pricing.individual` | `{ "minCents": n, "maxCents": n }` | rango por hora, clase individual |
-| `pricing.group` | `{ "minCents": n, "maxCents": n }` | rango por hora **por alumno**, clase grupal |
-| `booking.paymentWindowMinutes` | `n` | 60 (plazo para transferir y avisar, BR-06) |
+| `pricing.individual` | `{ "minCents": n, "maxCents": n }` | rango por hora, clase individual (hoy $12.500–$25.000, BR-03) |
+| `pricing.group` | `{ "minCents": n, "maxCents": n }` | rango por hora **por alumno**, clase grupal (hoy $8.000–$15.000, BR-03) |
+| `booking.paymentWindowMinutes` | `n` | 10 (plazo para transferir y avisar, BR-06) |
 | `booking.confirmWindowHours` | `n` | 24 (plazo del profesor para confirmar, BR-12) |
 | `subscription.graceDays` | `n` | 3 (días de gracia después de un cobro fallido) |
 

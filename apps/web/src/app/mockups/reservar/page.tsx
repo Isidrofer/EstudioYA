@@ -26,7 +26,7 @@ export default function ReservarMockupPage() {
         <TimerIcon className="size-5 shrink-0" aria-hidden="true" />
         <span>
           Tenés hasta las <strong>{formatTime(paymentDueAt)}</strong> para transferir y avisar ({BOOKING_PAYMENT_WINDOW_MINUTES} minutos). Quedan{" "}
-          <strong>59:42</strong>.
+          <strong>9:42</strong>.
         </span>
       </div>
 
@@ -154,8 +154,8 @@ export default function ReservarMockupPage() {
 
       <div className="mt-5 space-y-2">
         <DesignNote>
-          plazos de BR-06 ({BOOKING_PAYMENT_WINDOW_MINUTES} min, nunca más allá de 2 h antes del inicio) y BR-12 ({BOOKING_CONFIRM_WINDOW_HOURS} h). Están por
-          confirmar (D-02). Si el plazo vence, la pantalla muestra &quot;Se liberó el lugar&quot; y un botón para volver al perfil.
+          plazos de BR-06 ({BOOKING_PAYMENT_WINDOW_MINUTES} min, nunca más allá de 2 h antes del inicio) y BR-12 ({BOOKING_CONFIRM_WINDOW_HOURS} h), confirmados
+          en D-02. Si el plazo vence, la pantalla muestra &quot;Se liberó el lugar&quot; y un botón para volver al perfil.
         </DesignNote>
         <DesignNote>
           el alias y el titular solo se muestran mientras la reserva está pendiente de pago o con pago informado (BR-20). No aparecen en el perfil

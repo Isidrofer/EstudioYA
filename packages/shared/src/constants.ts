@@ -13,13 +13,13 @@ export const CURRENT_TERMS_VERSION = '0.1-borrador';
 
 /**
  * Las clases se pagan por transferencia directa al profesor, sin comisión (BR-01, ADR 0003).
- * Plazos PROVISORIOS (propuesta de ADR 0003 §3.2, por confirmar en D-02). Cuando exista
+ * Plazos confirmados en D-02 (PM-02, ADR 0003 §3.2). Cuando exista
  * `platform_settings`, los valores vigentes salen de `booking.paymentWindowMinutes` y
  * `booking.confirmWindowHours`; estas constantes quedan como valor por defecto.
  */
 
 /** Minutos que tiene el alumno para transferir y avisar "Ya transferí" (BR-06). Retiene el cupo. */
-export const BOOKING_PAYMENT_WINDOW_MINUTES = 60;
+export const BOOKING_PAYMENT_WINDOW_MINUTES = 10;
 
 /** Horas que tiene el profesor para confirmar un pago informado (BR-12). */
 export const BOOKING_CONFIRM_WINDOW_HOURS = 24;

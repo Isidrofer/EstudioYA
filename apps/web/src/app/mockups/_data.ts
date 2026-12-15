@@ -52,7 +52,7 @@ export const TEACHERS: TeacherCardDto[] = [
     ratingAvg: 4.6,
     ratingCount: 12,
     subjects: [
-      { subjectId: "s3", subjectName: "Álgebra y Geometría Analítica", facultyId: "f1", individualPriceCents: 1_300_000, groupPriceCents: 550_000 },
+      { subjectId: "s3", subjectName: "Álgebra y Geometría Analítica", facultyId: "f1", individualPriceCents: 1_300_000, groupPriceCents: 850_000 },
     ],
   },
   {
@@ -67,8 +67,8 @@ export const TEACHERS: TeacherCardDto[] = [
     ratingAvg: 0,
     ratingCount: 0,
     subjects: [
-      { subjectId: "s4", subjectName: "Contabilidad Básica", facultyId: "f2", individualPriceCents: 1_400_000, groupPriceCents: 700_000 },
-      { subjectId: "s5", subjectName: "Microeconomía", facultyId: "f2", individualPriceCents: null, groupPriceCents: 600_000 },
+      { subjectId: "s4", subjectName: "Contabilidad Básica", facultyId: "f2", individualPriceCents: 1_400_000, groupPriceCents: 900_000 },
+      { subjectId: "s5", subjectName: "Microeconomía", facultyId: "f2", individualPriceCents: null, groupPriceCents: 1_000_000 },
     ],
   },
 ];
@@ -124,8 +124,8 @@ export const BOOKINGS: {
 }[] = [
   { id: "b1", status: "PENDING_PAYMENT", teacherName: "Lucía Fernández", subjectName: "Análisis Matemático I", classType: "INDIVIDUAL", startsAt: "2026-11-28T15:00:00.000Z", durationMinutes: 60, amountCents: 1_500_000, paymentDueAt: "2026-11-25T22:42:00.000Z" },
   { id: "b6", status: "PAYMENT_REPORTED", teacherName: "Lucía Fernández", subjectName: "Física I", classType: "INDIVIDUAL", startsAt: "2026-11-27T13:00:00.000Z", durationMinutes: 60, amountCents: 1_600_000, paymentReportedAt: "2026-11-25T19:10:00.000Z" },
-  { id: "b2", status: "CONFIRMED", teacherName: "Martín Gómez", subjectName: "Álgebra y Geometría Analítica", classType: "GROUP", startsAt: "2026-11-26T22:30:00.000Z", durationMinutes: 90, amountCents: 825_000 },
-  { id: "b7", status: "CANCELLED", teacherName: "Sofía Ramírez", subjectName: "Microeconomía", classType: "GROUP", startsAt: "2026-11-24T21:00:00.000Z", durationMinutes: 60, amountCents: 600_000, cancelledBy: "TEACHER", refundDue: true },
+  { id: "b2", status: "CONFIRMED", teacherName: "Martín Gómez", subjectName: "Álgebra y Geometría Analítica", classType: "GROUP", startsAt: "2026-11-26T22:30:00.000Z", durationMinutes: 90, amountCents: 1_275_000 },
+  { id: "b7", status: "CANCELLED", teacherName: "Sofía Ramírez", subjectName: "Microeconomía", classType: "GROUP", startsAt: "2026-11-24T21:00:00.000Z", durationMinutes: 60, amountCents: 1_000_000, cancelledBy: "TEACHER", refundDue: true },
   { id: "b3", status: "COMPLETED", teacherName: "Lucía Fernández", subjectName: "Física I", classType: "INDIVIDUAL", startsAt: "2026-11-18T21:00:00.000Z", durationMinutes: 60, amountCents: 1_600_000, reviewed: false },
   { id: "b8", status: "REJECTED", teacherName: "Martín Gómez", subjectName: "Álgebra y Geometría Analítica", classType: "INDIVIDUAL", startsAt: "2026-11-14T19:00:00.000Z", durationMinutes: 60, amountCents: 1_300_000, rejectionReason: "No me llegó la transferencia. Si la hiciste, escribime por el chat con el comprobante." },
   { id: "b4", status: "COMPLETED", teacherName: "Sofía Ramírez", subjectName: "Contabilidad Básica", classType: "INDIVIDUAL", startsAt: "2026-11-10T13:00:00.000Z", durationMinutes: 60, amountCents: 1_400_000, reviewed: true },
