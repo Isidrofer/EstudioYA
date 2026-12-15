@@ -22,6 +22,7 @@
 - Spike de pagos (BE-07): cerrado. Su decisión fue reemplazada por ADR 0003; lo aprendido sobre webhooks y firma se reutiliza en SUB-01.
 - Nuevo modelo de pagos y planes aprobado (PM-09): ADR 0003 y PLANES mergeados.
 - Frontend (FE-20): mockups actualizados al pago por transferencia (reserva, "Mis reservas") y nuevas pantallas de cobros del profesor, planes, "Mi plan" y biblioteca (ver [MOCKUPS](MOCKUPS.md)).
+- Perfil del profesor aprobado (BE-13): `GET/PATCH /teachers/me` (bio y consultas posclase), materias y precios, datos de cobro (alias y titular) y foto de perfil pública sin metadatos. Ver `apps/api/requests/perfil-profesor.http`.
 - Base preparada para pagos por transferencia (BE-17): sin comisión en el código ni en la base, estados `PAYMENT_REPORTED` y `REJECTED`, alias y titular del profesor, `paymentAliasSchema` y `BOOKING_STATUSES` en `packages/shared`.
 
 **Todavía no existe:** búsqueda de profesores en la web, agenda y reservas, confirmación de pagos por transferencia, suscripciones, contenido premium, chat y reseñas.
@@ -77,7 +78,7 @@
 
 ## 5. Listo para tomar ahora (P0)
 
-Estas tareas **no dependen de nadie más**. Sugerencia de reparto: una persona en BE-15, otra en BE-13, y la tercera en PM-01 y PM-02.
+Estas tareas **no dependen de nadie más**. Sugerencia de reparto: una persona en BE-15, y las otras en PM-01 y PM-02 y en lo que se pueda adelantar de la Etapa 1 (§11).
 
 ### ✅ FE-01 · Base visual del frontend · P0 · M
 - [x] Configurar Tailwind CSS y una librería de componentes (propuesta: shadcn/ui), tipografía y paleta de colores.
@@ -183,6 +184,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | FE-18 | **Biblioteca** por materia: listado, vista previa para todos y material completo o soluciones según las claves del usuario, con invitación a suscribirse | P2 | L | CNT-03, SUB-04 |
 | FE-19 | **Panel de cobros del profesor:** cargar alias y titular; reservas por confirmar (confirmar, rechazar con motivo, ver comprobante); marcar "Devolución hecha" | P1 | M | BE-08, FE-20 |
 | FE-20 | ✅ Actualizar los mockups al nuevo modelo (ver §5) | P0 | M | — |
+| FE-21 | **Mi perfil de profesor** (web): editar bio, foto (subir, ver y borrar), "Acepto consultas posclase", materias y precios (validar con `isPriceInRange` y BR-04), y aviso "Te falta…" según `missingForBookings`. El alias y el titular se cargan en FE-19 | P1 | M | BE-13 |
 
 ## 7. Backend
 
@@ -198,7 +200,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | BE-10 | **Chat:** conversaciones, mensajes, WebSocket, filtro de insultos, reportes de mensajes. Revisar si se sigue bloqueando datos de contacto (BR-14, ⛔ D-02) | P2 | L | BE-04, ⛔ D-02 |
 | BE-11 | ✅ **Soporte:** `GET /faq`, `POST /support/tickets`, gestión en admin (`/admin/faq`, `/admin/support/tickets`) | P1 | M | — |
 | BE-12 | **Administración:** pasar el rango de precios y los plazos de reserva a `platform_settings` (editable), suspender/reactivar profesores (por ejemplo, por devoluciones no hechas), ver reservas en disputa, cola de mensajes reportados | P2 | M | ⛔ D-01 |
-| BE-13 | **Gestión del perfil del profesor:** `PATCH /teachers/me`, editar materias y precios después de aprobado, foto de perfil, opción "Acepto consultas posclase" | P1 | M | — |
+| BE-13 | ✅ **Gestión del perfil del profesor:** `PATCH /teachers/me`, editar materias y precios después de aprobado, foto de perfil, opción "Acepto consultas posclase" (y datos de cobro `GET/PUT /teachers/me/payment-info`) | P1 | M | — |
 | BE-14 | **Auth completa:** verificación de email, recuperar contraseña, login con Google | P1 | L | BE-06 |
 | BE-16 | **Deuda técnica:** limpieza periódica de refresh tokens vencidos; implementación S3/R2 del `StorageService`; unificar la respuesta del registro con email repetido (hoy permite saber si un email existe) | P2 | M | — |
 | BE-17 | ✅ Quitar la comisión y preparar la base para pagos por transferencia (ver §5) | P0 | M | PM-09 |
@@ -255,7 +257,7 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 
 ## 11. Orden sugerido
 
-1. **Ahora:** BE-13 · PM-01, PM-02. (PM-09, BE-17, FE-07, FE-20 y BE-15 hechas, salvo los tests de reservas y beneficios, que se suman con BE-04/BE-08 y SUB-04.)
+1. **Ahora:**· PM-01, PM-02. (PM-09, BE-17, FE-07, FE-20 y BE-15 hechas, salvo los tests de reservas y beneficios, que se suman con BE-04/BE-08 y SUB-04.)
 2. **Etapa 1 · Reservas con transferencia:** D-07 resuelta → BE-01, BE-02 → BE-04 → BE-08 → FE-10, FE-19. En paralelo: FE-05, FE-06, FE-08, BE-13, BE-05, BE-06.
 3. **Etapa 2 · Suscripciones** (sin vender todavía): SUB-01 → SUB-02 → SUB-03, SUB-04, SUB-05 → FE-16, FE-17.
 4. **Etapa 3 · Contenido:** CNT-01 → CNT-02, CNT-03 → FE-18; PM-08 y CNT-04 → **se abre la venta de Plus**.

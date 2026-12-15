@@ -3,13 +3,17 @@ import { StorageModule } from '../../storage/storage.module';
 import { AuthModule } from '../auth/auth.module';
 import { TeacherApplicationsController } from './teacher-applications.controller';
 import { TeacherApplicationsService } from './teacher-applications.service';
+import { AvatarUrls } from './avatar-urls';
+import { TeacherProfileController } from './teacher-profile.controller';
+import { TeacherProfileService } from './teacher-profile.service';
 import { TeachersController } from './teachers.controller';
 import { TeachersService } from './teachers.service';
 
 @Module({
   imports: [AuthModule, StorageModule],
-  controllers: [TeacherApplicationsController, TeachersController],
-  providers: [TeacherApplicationsService, TeachersService],
-  exports: [TeacherApplicationsService, TeachersService],
+  // TeacherProfileController (`teachers/me`) va antes que TeachersController (`teachers/:teacherId`).
+  controllers: [TeacherApplicationsController, TeacherProfileController, TeachersController],
+  providers: [TeacherApplicationsService, TeachersService, TeacherProfileService, AvatarUrls],
+  exports: [TeacherApplicationsService, TeachersService, TeacherProfileService],
 })
 export class TeachersModule {}

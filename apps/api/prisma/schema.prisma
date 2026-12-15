@@ -184,7 +184,9 @@ model TeacherProfile {
   /// Sin valor por defecto: el código siempre lo define (empieza en DRAFT).
   status           TeacherStatus
   bio              String?
-  avatarUrl        String?
+  /// Clave de la foto de perfil en el almacenamiento (JPG o PNG, sin metadatos). Pública: se sirve
+  /// en GET /teachers/:teacherId/avatar. Los DTOs exponen `avatarUrl`, armada a partir de esta clave.
+  avatarKey        String?
   /// Facultad/carrera de origen del profesor.
   facultyId        String?       @db.Uuid
   careerName       String?
@@ -198,6 +200,9 @@ model TeacherProfile {
   // reserva en PENDING_PAYMENT o PAYMENT_REPORTED.
   paymentAlias         String?
   paymentHolderName    String?
+
+  /// "Acepto consultas posclase" (chat posclase del plan Pro, BR-22 / PLANES §4). Opt-in.
+  acceptsPostClassQuestions Boolean @default(false)
 
   // Estadísticas denormalizadas, recalculadas por el job `ratings.recalculate`.
   ratingCount      Int      @default(0)

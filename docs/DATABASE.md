@@ -49,6 +49,8 @@ Tablas independientes: `faqs`, `platform_settings`, `webhook_events`, `outbox_ev
 | Una reserva `REJECTED` tiene `rejectedAt` y `rejectionReason` | `CHECK bookings_rejection_has_reason` |
 | Comprobante: clave, tipo y tamaño juntos o ninguno; tamaño de 1 byte a 5 MB | `CHECK bookings_receipt_complete` |
 | "Devolución hecha" (`refundDoneAt`) solo si `refundDue` | `CHECK bookings_refund_done_requires_due` |
+| Alias del profesor: 6 a 20 caracteres (letras, números, punto y guion) | `CHECK teacher_profiles_payment_alias_format` |
+| Alias y titular van juntos o no va ninguno | `CHECK teacher_profiles_payment_info_complete` |
 | Puntaje entre 1 y 5; una reseña por reserva | `CHECK` + `UNIQUE(bookingId)` |
 | Webhook procesado una sola vez | `UNIQUE(provider, eventKey)` en `webhook_events` |
 
@@ -65,6 +67,7 @@ Una reserva `PENDING_PAYMENT` vencida pasa a `EXPIRED` por el job `bookings.expi
 ## Estados
 
 - **Reserva:** `PENDING_PAYMENT → PAYMENT_REPORTED → CONFIRMED → COMPLETED`. El profesor puede confirmar directamente desde `PENDING_PAYMENT`. También `REJECTED` (desde `PENDING_PAYMENT` o `PAYMENT_REPORTED`, con motivo), `CANCELLED` (desde cualquiera previa a `COMPLETED`; `refundDue` indica si corresponde devolver) y `EXPIRED` (solo desde `PENDING_PAYMENT`). Detalle en [ADR 0003 §3.1](adr/0003-pago-directo-y-suscripciones.md#31-estados-de-la-reserva).
+- **Perfil del profesor:** `teacher_profiles.avatarKey` es la clave de la foto en el almacenamiento (los DTOs devuelven `avatarUrl`, armada por la API). `acceptsPostClassQuestions` es el opt-in del chat posclase (BR-22). Tipo, facultad, carrera y año de egreso quedan fijos después de la aprobación (se cambian por soporte).
 - **Datos de cobro del profesor:** `teacher_profiles.paymentAlias` y `paymentHolderName` (validados con `paymentAliasSchema` / `teacherPaymentInfoSchema`). No son públicos: solo los ve el alumno de una reserva en `PENDING_PAYMENT` o `PAYMENT_REPORTED` (BR-20).
 - **Profesor (solicitud):** `DRAFT → PENDING → APPROVED | REJECTED`. Una solicitud `REJECTED` vuelve a `DRAFT` cuando el aspirante la corrige. `APPROVED ↔ SUSPENDED`.
 - **Documentación obligatoria:** estudiante avanzado = `STUDENT_CERTIFICATE` + `APPROVED_SUBJECTS_CERTIFICATE`; graduado = `DEGREE` (regla en `packages/shared/src/teacher-rules.ts`).
@@ -111,6 +114,7 @@ Ver [CONTRIBUTING.md](../CONTRIBUTING.md#migraciones-de-base-de-datos). Procedim
 | `init` | 2026-11-17 | Todas las tablas del esquema + restricciones de `sql/001_constraints.sql` (EXCLUDE, CHECK, índices parciales) |
 | `add_teacher_application_flow` | 2026-11-18 | `TeacherStatus.DRAFT`; `DocumentKind.APPROVED_SUBJECTS_CERTIFICATE`; `teacher_profiles.status` sin valor por defecto; `verification_documents` suma `originalName`, `mimeType` y `sizeBytes` |
 | `direct_transfer_payments` | 2026-12-15 | BE-17 ([ADR 0003](adr/0003-pago-directo-y-suscripciones.md)). `bookings`: sin `commissionBps`, `commissionCents` ni `teacherNetCents`; `holdExpiresAt` → `paymentDueAt`; nuevas `paymentReportedAt`, `paymentReceiptKey`/`MimeType`/`SizeBytes`, `confirmedAt`, `rejectedAt`, `rejectionReason`, `refundDue`, `refundDoneAt`. `BookingStatus` suma `PAYMENT_REPORTED` y `REJECTED` (el tipo se recrea). `teacher_profiles`: sin campos de Mercado Pago, nuevas `paymentAlias` y `paymentHolderName`. Se eliminan `payments`, `payouts`, `PaymentStatus` y `PayoutStatus`. Restricciones de `bookings` recreadas (ver tabla de arriba). Escrita a mano: los datos de comisión y de Mercado Pago se pierden (no había datos reales) |
+| `teacher_profile_management` | 2026-12-15 | BE-13. `teacher_profiles`: `avatarUrl` → `avatarKey` (clave en el almacenamiento; nunca tuvo datos), nueva `acceptsPostClassQuestions` (`false` por defecto) y `CHECK` de formato del alias y de alias + titular juntos |
 
 **Datos de prueba:** `npm run db:seed` carga facultades y materias de ejemplo (`apps/api/prisma/seed.ts`). Es idempotente (upsert por `slug`). Hay que reemplazar el contenido por el de la universidad real antes de lanzar.
 

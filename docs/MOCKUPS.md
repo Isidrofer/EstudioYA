@@ -42,7 +42,7 @@ npm run dev:web     # y abrir http://localhost:3000/mockups
 - **Fechas:** la API manda UTC; se muestran en hora de Argentina y en formato 24 h ("Jue 26 nov, 18:00").
 - **Celular primero:** una columna, filtros en panel desplegable, columna de reserva debajo del perfil, chat en dos pantallas (lista → conversación).
 - **Sin reseñas:** el profesor muestra la etiqueta "Nuevo" en vez de 0 estrellas.
-- **Sin foto:** avatar con iniciales hasta que exista la foto de perfil (BE-13).
+- **Sin foto:** avatar con iniciales cuando el profesor no subió foto (`avatarUrl` es `null`). La API de la foto ya existe (BE-13).
 - **Datos de transferencia:** el alias y el titular del profesor solo aparecen en la reserva y en "Mis reservas" mientras la reserva está pendiente de pago o con pago informado (BR-20). Nunca hay anuncios cerca (BR-23).
 - **Planes:** el código pregunta por la clave de beneficio, nunca por el nombre del plan (BR-21). Reservar nunca queda detrás de un plan pago.
 - **Anuncios:** no hay al lanzar. El diseño deja lugar para columnas laterales en escritorio (futuro, solo plan Gratis, [PLANES §6](PLANES.md#6-anuncios-futuro)).

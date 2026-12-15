@@ -9,6 +9,7 @@ import type {
 } from '@estudioya/shared';
 import { notFound } from '../../common/api-problem';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AvatarUrls } from './avatar-urls';
 
 const BIO_SUMMARY_LENGTH = 160;
 
@@ -16,7 +17,7 @@ const publicSelect = {
   id: true,
   type: true,
   bio: true,
-  avatarUrl: true,
+  avatarKey: true,
   careerName: true,
   graduationYear: true,
   ratingAvg: true,
@@ -46,7 +47,10 @@ const visibleTeacher: Prisma.TeacherProfileWhereInput = {
 
 @Injectable()
 export class TeachersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly avatars: AvatarUrls,
+  ) {}
 
   async search(query: TeacherSearchInput): Promise<TeacherSearchResponse> {
     const offerFilter = this.buildOfferFilter(query);
@@ -210,7 +214,7 @@ export class TeachersService {
       id: row.id,
       firstName: row.user.firstName,
       lastName: row.user.lastName,
-      avatarUrl: row.avatarUrl,
+      avatarUrl: this.avatars.urlFor(row.id, row.avatarKey),
       type: row.type,
       bioSummary:
         row.bio && row.bio.length > BIO_SUMMARY_LENGTH
