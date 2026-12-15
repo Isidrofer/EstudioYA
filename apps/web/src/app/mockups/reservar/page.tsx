@@ -1,4 +1,4 @@
-import { BOOKING_HOLD_MINUTES, formatArs, splitAmount } from "@estudioya/shared";
+import { BOOKING_PAYMENT_WINDOW_MINUTES, formatArs } from "@estudioya/shared";
 import { CalendarIcon, ClockIcon, InfoIcon, LockIcon, TimerIcon } from "lucide-react";
 import Link from "next/link";
 import { SLOTS, TEACHER_PROFILE, subjectName } from "../_data";
@@ -12,7 +12,6 @@ export default function ReservarMockupPage() {
   const pricePerHour = offer.individualPriceCents!;
   // BR-02: importe = precio por hora × duración / 60.
   const amount = Math.round((pricePerHour * slot.durationMinutes) / 60);
-  const { teacherNetCents } = splitAmount(amount);
   const teacherName = `${TEACHER_PROFILE.firstName} ${TEACHER_PROFILE.lastName}`;
 
   return (
@@ -25,7 +24,7 @@ export default function ReservarMockupPage() {
       >
         <TimerIcon className="size-5 shrink-0" aria-hidden="true" />
         <span>
-          Te guardamos el lugar por <strong>{BOOKING_HOLD_MINUTES} minutos</strong>. Quedan <strong>09:42</strong> para pagar.
+          Te guardamos el lugar por <strong>{BOOKING_PAYMENT_WINDOW_MINUTES} minutos</strong>. Quedan <strong>59:42</strong> para pagar.
         </span>
       </div>
 
@@ -86,8 +85,8 @@ export default function ReservarMockupPage() {
           y un botón para volver al perfil.
         </DesignNote>
         <DesignNote>
-          la política de cancelación es BR-13 (por confirmar, D-02). No mostramos la comisión al alumno: el profesor
-          recibe {formatArs(teacherNetCents)} de este pago (65 %).
+          la política de cancelación es BR-13 (por confirmar, D-02). No hay comisión (BR-01): el profesor recibe el
+          100 % de los {formatArs(amount)}. Esta pantalla se rediseña para el pago por transferencia en FE-20.
         </DesignNote>
         <DesignNote>el link de la videollamada lo pega el profesor (D-03, propuesta) y se muestra en &quot;Mis reservas&quot;.</DesignNote>
       </div>

@@ -1,8 +1,5 @@
 /** Reglas de negocio compartidas entre API y web. Ver docs/ARCHITECTURE.md, sección 5. */
 
-/** Comisión de la plataforma en puntos básicos (3500 = 35 %). */
-export const PLATFORM_COMMISSION_BPS = 3500;
-
 export const CURRENCY = 'ARS' as const;
 
 /** Edad mínima para usar la plataforma. */
@@ -14,23 +11,21 @@ export const MIN_AGE = 18;
  */
 export const CURRENT_TERMS_VERSION = '0.1-borrador';
 
-/** Minutos que se retiene un cupo mientras el alumno paga. */
-export const BOOKING_HOLD_MINUTES = 10;
+/**
+ * Las clases se pagan por transferencia directa al profesor, sin comisión (BR-01, ADR 0003).
+ * Plazos PROVISORIOS (propuesta de ADR 0003 §3.2, por confirmar en D-02). Cuando exista
+ * `platform_settings`, los valores vigentes salen de `booking.paymentWindowMinutes` y
+ * `booking.confirmWindowHours`; estas constantes quedan como valor por defecto.
+ */
+
+/** Minutos que tiene el alumno para transferir y avisar "Ya transferí" (BR-06). Retiene el cupo. */
+export const BOOKING_PAYMENT_WINDOW_MINUTES = 60;
+
+/** Horas que tiene el profesor para confirmar un pago informado (BR-12). */
+export const BOOKING_CONFIRM_WINDOW_HOURS = 24;
 
 export const ROLES = ['STUDENT', 'TEACHER', 'ADMIN'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const CLASS_TYPES = ['INDIVIDUAL', 'GROUP'] as const;
 export type ClassType = (typeof CLASS_TYPES)[number];
-
-/**
- * Calcula la comisión y lo que recibe el profesor.
- * Todos los montos son enteros en centavos. Redondeo half-up; el profesor recibe el resto.
- */
-export function splitAmount(
-  amountCents: number,
-  commissionBps: number = PLATFORM_COMMISSION_BPS,
-): { commissionCents: number; teacherNetCents: number } {
-  const commissionCents = Math.round((amountCents * commissionBps) / 10_000);
-  return { commissionCents, teacherNetCents: amountCents - commissionCents };
-}

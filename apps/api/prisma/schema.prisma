@@ -5,7 +5,8 @@
 //  - IDs UUID. Fechas en UTC con zona horaria (timestamptz).
 //  - Dinero: enteros en centavos de ARS (nunca decimales ni floats).
 //  - Las restricciones que Prisma no soporta (EXCLUDE, CHECK, índices parciales)
-//    viven en prisma/sql/001_constraints.sql y se agregan a la migración inicial.
+//    viven en SQL: prisma/sql/001_constraints.sql (migración inicial) y, para `bookings`,
+//    la migración `direct_transfer_payments` (BE-17). Ver docs/DATABASE.md.
 
 generator client {
   provider = "prisma-client-js"
@@ -64,12 +65,15 @@ enum SlotStatus {
   CANCELLED
 }
 
+/// Ciclo de vida de una reserva pagada por transferencia directa (ADR 0003 §3.1).
 enum BookingStatus {
-  PENDING_PAYMENT
-  CONFIRMED
+  PENDING_PAYMENT // reservó; ve alias y monto; cupo retenido hasta paymentDueAt
+  PAYMENT_REPORTED // avisó "Ya transferí" (comprobante opcional); espera al profesor
+  CONFIRMED // el profesor confirmó que recibió el dinero
   COMPLETED
+  REJECTED // el profesor no recibió el pago o rechazó la reserva (con motivo)
   CANCELLED
-  EXPIRED
+  EXPIRED // no avisó el pago a tiempo
 }
 
 enum CancelledBy {
@@ -77,20 +81,6 @@ enum CancelledBy {
   TEACHER
   SYSTEM
   ADMIN
-}
-
-enum PaymentStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  CANCELLED
-  REFUNDED
-}
-
-enum PayoutStatus {
-  PENDING
-  RELEASED
-  FAILED
 }
 
 enum MessageStatus {
@@ -203,11 +193,11 @@ model TeacherProfile {
   reviewedById     String?       @db.Uuid
   reviewedAt       DateTime?     @db.Timestamptz(3)
 
-  // Cuenta de cobro (Mercado Pago, OAuth). Los tokens se guardan CIFRADOS.
-  mpUserId             String?
-  mpAccessTokenEnc     String?
-  mpRefreshTokenEnc    String?
-  mpConnectedAt        DateTime? @db.Timestamptz(3)
+  // Datos de cobro (BR-20, ADR 0003): alias de banco o billetera y titular de la cuenta.
+  // Obligatorios para recibir reservas. NO son públicos: solo los ve el alumno de una
+  // reserva en PENDING_PAYMENT o PAYMENT_REPORTED.
+  paymentAlias         String?
+  paymentHolderName    String?
 
   // Estadísticas denormalizadas, recalculadas por el job `ratings.recalculate`.
   ratingCount      Int      @default(0)
@@ -227,7 +217,6 @@ model TeacherProfile {
   subjects  TeacherSubject[]
   slots     AvailabilitySlot[]
   reviews   Review[]
-  payouts   Payout[]
 
   @@index([status, rankingScore(sort: Desc)])
   @@map("teacher_profiles")
@@ -297,60 +286,51 @@ model AvailabilitySlot {
 }
 
 model Booking {
-  id              String        @id @default(uuid()) @db.Uuid
-  slotId          String        @db.Uuid
-  studentId       String        @db.Uuid
-  status          BookingStatus @default(PENDING_PAYMENT)
+  id                      String        @id @default(uuid()) @db.Uuid
+  slotId                  String        @db.Uuid
+  studentId               String        @db.Uuid
+  status                  BookingStatus @default(PENDING_PAYMENT)
   /// Copia de las fechas del slot (necesaria para impedir solapamientos del alumno en la base).
-  startsAt        DateTime      @db.Timestamptz(3)
-  endsAt          DateTime      @db.Timestamptz(3)
-  /// Importes congelados al reservar (centavos ARS).
-  amountCents     Int
-  commissionBps   Int // 3500 = 35 %
-  commissionCents Int
-  teacherNetCents Int
-  holdExpiresAt   DateTime?     @db.Timestamptz(3)
-  cancelledBy     CancelledBy?
-  cancelledAt     DateTime?     @db.Timestamptz(3)
-  cancelReason    String?
-  completedAt     DateTime?     @db.Timestamptz(3)
-  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+  startsAt                DateTime      @db.Timestamptz(3)
+  endsAt                  DateTime      @db.Timestamptz(3)
+  /// Importe que el alumno le transfiere al profesor, congelado al reservar (centavos ARS).
+  /// Sin comisión (BR-01): el profesor recibe el 100 %.
+  amountCents             Int
+  /// Límite para transferir y avisar (BR-06). Al vencer en PENDING_PAYMENT pasa a EXPIRED.
+  paymentDueAt            DateTime?     @db.Timestamptz(3)
+  /// Cuándo el alumno avisó "Ya transferí" (PAYMENT_REPORTED).
+  paymentReportedAt       DateTime?     @db.Timestamptz(3)
+  /// Comprobante opcional (PDF, JPG o PNG, máx. 5 MB) en el almacenamiento privado.
+  /// Solo lo ven el profesor de la reserva y los admins.
+  paymentReceiptKey       String?
+  paymentReceiptMimeType  String?
+  paymentReceiptSizeBytes Int?
+  confirmedAt             DateTime?     @db.Timestamptz(3)
+  rejectedAt              DateTime?     @db.Timestamptz(3)
+  rejectionReason         String?
+  cancelledBy             CancelledBy?
+  cancelledAt             DateTime?     @db.Timestamptz(3)
+  cancelReason            String?
+  /// Corresponde devolver el dinero al alumno (BR-13). La devolución la hace el profesor.
+  refundDue               Boolean       @default(false)
+  /// Cuándo el profesor marcó "Devolución hecha".
+  refundDoneAt            DateTime?     @db.Timestamptz(3)
+  completedAt             DateTime?     @db.Timestamptz(3)
+  createdAt               DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime      @updatedAt @db.Timestamptz(3)
 
   slot         AvailabilitySlot @relation(fields: [slotId], references: [id])
   student      User             @relation("StudentBookings", fields: [studentId], references: [id])
-  payment      Payment?
-  payout       Payout?
   review       Review?
   conversation Conversation?
 
   @@index([studentId, startsAt])
   @@index([slotId, status])
-  @@index([status, holdExpiresAt])
+  @@index([status, paymentDueAt])
   @@map("bookings")
 }
 
-// ───────────────────────────── Pagos ─────────────────────────────
-
-model Payment {
-  id                String        @id @default(uuid()) @db.Uuid
-  bookingId         String        @unique @db.Uuid
-  provider          String        @default("MERCADO_PAGO")
-  preferenceId      String?
-  externalPaymentId String?       @unique
-  status            PaymentStatus @default(PENDING)
-  amountCents       Int
-  commissionCents   Int
-  currency          String        @default("ARS")
-  paidAt            DateTime?     @db.Timestamptz(3)
-  refundedAt        DateTime?     @db.Timestamptz(3)
-  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime      @updatedAt @db.Timestamptz(3)
-
-  booking Booking @relation(fields: [bookingId], references: [id])
-
-  @@map("payments")
-}
+// ───────────────────────────── Webhooks ─────────────────────────────
 
 /// Registro de webhooks recibidos; la clave única garantiza idempotencia.
 model WebhookEvent {
@@ -364,24 +344,6 @@ model WebhookEvent {
 
   @@unique([provider, eventKey])
   @@map("webhook_events")
-}
-
-model Payout {
-  id               String       @id @default(uuid()) @db.Uuid
-  bookingId        String       @unique @db.Uuid
-  teacherProfileId String       @db.Uuid
-  amountCents      Int
-  status           PayoutStatus @default(PENDING)
-  releaseAt        DateTime     @db.Timestamptz(3)
-  releasedAt       DateTime?    @db.Timestamptz(3)
-  externalId       String?
-  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
-
-  booking Booking        @relation(fields: [bookingId], references: [id])
-  teacher TeacherProfile @relation(fields: [teacherProfileId], references: [id])
-
-  @@index([teacherProfileId, status])
-  @@map("payouts")
 }
 
 // ───────────────────────────── Chat ─────────────────────────────
