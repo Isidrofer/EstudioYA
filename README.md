@@ -108,6 +108,7 @@ npm run dev:web               # Web en http://localhost:3000
 | `npm run build` | Compila shared, api y web |
 | `npm run typecheck` | Verifica tipos en todo el monorepo |
 | `npm run lint` | Corre ESLint en todo el monorepo |
+| `npm test` | Corre los tests (Vitest) de `packages/shared` y `apps/api`. En modo watch: `npm run test:watch -w @estudioya/api` |
 | `npm run format` | Formatea el código con Prettier |
 | `npm run format:check` | Verifica el formato sin modificar archivos |
 | `npm run db:validate` | Valida `schema.prisma` |
@@ -135,6 +136,7 @@ Instalar en VS Code la extensión **REST Client** (`humao.rest-client`), abrir l
   - [x] Backend: perfil público y búsqueda de profesores con filtros
   - [x] Backend: quitar la comisión del 35 % del código y la base, y preparar el esquema para pagos por transferencia (BE-17)
   - [ ] Backend: reserva individual con pago por transferencia y confirmación del profesor
+  - [x] Backend: tests automáticos con Vitest en `packages/shared` y `apps/api`, ejecutados en el CI (BE-15)
   - [x] Frontend: base visual (Tailwind CSS, shadcn/ui), layout con header y footer, página de inicio
   - [x] Frontend: cliente de la API con renovación automática de sesión, TanStack Query y `useSession()`
   - [x] Frontend: registro, login, logout y protección de rutas privadas
@@ -163,6 +165,7 @@ Ver [CONTRIBUTING.md](CONTRIBUTING.md). El trabajo pendiente, con prioridades y 
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-15 | BE-15 · Tests automáticos con **Vitest** en `packages/shared` y `apps/api` (`npm test`; nuevo paso *Tests* en el CI después del typecheck). Tests de `isPriceInRange`, `missingDocuments`, `paymentAliasSchema`, `detectFileType` y del flujo de auth de `AuthService` (registro, login, refresh con rotación, reuso de token que cierra todas las sesiones, refresh simultáneos, logout) con Prisma simulado en memoria: no necesitan base de datos. Los tests van junto al código como `*.spec.ts` y se excluyen del build con `tsconfig.build.json`. El typecheck de la raíz ahora también revisa `packages/shared`. Sin cambios en la API ni en la base |
 | 2026-12-15 | FE-20 · Mockups actualizados al nuevo modelo de pagos ([MOCKUPS](docs/MOCKUPS.md)). `/mockups/reservar` (ahora "Reservar y transferir"): monto, alias y titular del profesor con botón "Copiar" que funciona, plazo de 60 min, "Ya transferí" con comprobante opcional y estado "Pago informado". `/mockups/mis-reservas`: estados falta transferir, pago informado, rechazada con motivo y vencida, "Devolución pendiente" / "Devolución hecha" y reclamo a soporte. Pantallas nuevas: `/mockups/cobros` (profesor: alias y titular, reservas por confirmar, rechazo con motivo, comprobante y devoluciones), `/mockups/planes` (Gratis, Plus y Pro con precios de ejemplo), `/mockups/mi-plan` (renovación, baja e historial de cobros) y `/mockups/biblioteca` (vista previa y candado por clave de beneficio). Sin cambios en la API ni en la base |
 | 2026-12-15 | FE-07 · Asistente "Quiero ser profesor": ruta privada `/quiero-ser-profesor` con 4 pasos (tipo de profesor, facultad, carrera, año de egreso y presentación; materias con buscador y precios en pesos validados con `isPriceInRange` y BR-04; subida, reemplazo y borrado de certificados según `missingDocuments`; revisión y envío) y pantalla de estado (en revisión, rechazada con motivo y opción de corregir, aprobada, suspendida). Los datos se guardan con `PUT /teacher-applications/me` al pasar a la documentación o con "Guardar borrador". Link "Dar clases" en el header y acceso desde `/mi-cuenta`. Hooks en `hooks/use-teacher-application.ts`. Sin cambios en la API ni en la base |
 | 2026-12-15 | BE-17 · Sin comisión en el código ni en la base. Migración `direct_transfer_payments`: `bookings` pierde las columnas de comisión, `holdExpiresAt` pasa a `paymentDueAt` y suma aviso de pago, comprobante opcional, confirmación, rechazo con motivo y devolución; `BookingStatus` suma `PAYMENT_REPORTED` y `REJECTED` (también cuentan como activas en las restricciones de solapamiento); `teacher_profiles` cambia los campos de Mercado Pago por `paymentAlias` y `paymentHolderName`; se eliminan `payments` y `payouts`. `packages/shared`: fuera `PLATFORM_COMMISSION_BPS`, `splitAmount()` y `BOOKING_HOLD_MINUTES`; nuevos `BOOKING_PAYMENT_WINDOW_MINUTES` (60), `BOOKING_CONFIRM_WINDOW_HOURS` (24), `BOOKING_STATUSES`, `ACTIVE_BOOKING_STATUSES`, `paymentAliasSchema` y `teacherPaymentInfoSchema`. PM-09 cerrada: ADR 0003 y PLANES aprobados. Ver [DATABASE](docs/DATABASE.md#migraciones) |

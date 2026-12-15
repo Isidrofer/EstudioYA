@@ -59,8 +59,9 @@ flowchart LR
 | Archivos | Disco local en desarrollo (`StorageService`); S3-compatible (Cloudflare R2) previsto para producción | — | Almacenamiento **privado**; el código no cambia al migrar |
 | Tiempo real | Socket.IO sobre el gateway de NestJS | — | |
 | CI | GitHub Actions | — | `.github/workflows/ci.yml` |
+| Tests | Vitest | 5 | `packages/shared` y `apps/api`. Archivos `*.spec.ts` junto al código; se corren con `npm test` y en el CI |
 
-Pendientes de elegir cuando haga falta (no bloquean el MVP): framework de tests (Jest o Vitest + Playwright), logger (pino) y Sentry.
+Pendientes de elegir cuando haga falta (no bloquean el MVP): tests end-to-end de la web (Playwright), logger (pino) y Sentry.
 
 ## 3. Puertos y servicios
 

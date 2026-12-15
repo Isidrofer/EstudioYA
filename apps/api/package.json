@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "nest build",
+    "build": "nest build -p tsconfig.build.json",
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -13,7 +13,9 @@
     "prisma:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
     "spike:mp": "dotenv -e ../../.env -- tsx scripts/mp-spike/cli.ts",
     "spike:mp:selftest": "tsx scripts/mp-spike/selftest.ts",
-    "spike:mp:typecheck": "tsc -p scripts/mp-spike/tsconfig.json"
+    "spike:mp:typecheck": "tsc -p scripts/mp-spike/tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@estudioya/shared": "*",
@@ -40,6 +42,7 @@
     "dotenv-cli": "^8.0.0",
     "prisma": "^6.0.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2"
   }
 }

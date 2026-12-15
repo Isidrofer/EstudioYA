@@ -31,7 +31,13 @@ Un PR que cambie comportamiento debe actualizar en el mismo PR:
 
 - **Lint:** `npm run lint` en la raíz corre ESLint (config flat, ESLint 9) en todo el monorepo.
 - **Formato:** `npm run format` formatea todo el código con Prettier. `npm run format:check` verifica sin modificar.
-- Antes de abrir un PR, corré `npm run lint` y `npm run typecheck`. Ambos deben pasar.
+- Antes de abrir un PR, corré `npm run lint`, `npm run typecheck` y `npm test`. Los tres deben pasar.
+
+## Tests
+
+- Framework: **Vitest**, en `packages/shared` y `apps/api`. Los tests van junto al código que prueban, como `<archivo>.spec.ts`.
+- Toda regla de negocio nueva (en `packages/shared` o en un service) se sube con sus tests en el mismo PR.
+- Los tests de `apps/api` no usan la base: se le pasa al service un Prisma simulado (ver `auth.service.spec.ts`).
 
 ## Migraciones de base de datos
 
