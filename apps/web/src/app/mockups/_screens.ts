@@ -1,4 +1,4 @@
-/** Listado de pantallas mockeadas (FE-14). Lo usan el índice y la navegación de `/mockups`. */
+/** Listado de pantallas mockeadas (FE-14, FE-20). Lo usan el índice y la navegación de `/mockups`. */
 export const SCREENS = [
   {
     href: "/mockups/buscar",
@@ -16,15 +16,15 @@ export const SCREENS = [
   },
   {
     href: "/mockups/reservar",
-    title: "Confirmar y pagar",
-    description: "Resumen de la reserva, cupo retenido 10 minutos y paso a Mercado Pago.",
+    title: "Reservar y transferir",
+    description: "Monto, alias y titular del profesor para copiar, plazo para transferir y aviso \"Ya transferí\" con comprobante opcional.",
     task: "FE-10",
     who: "Alumno",
   },
   {
     href: "/mockups/mis-reservas",
     title: "Mis reservas",
-    description: "Próximas y pasadas, con estados, cancelación y reseña post-clase.",
+    description: "Próximas y pasadas: pago informado, rechazada, devolución pendiente, cancelación y reseña post-clase.",
     task: "FE-10 · FE-12",
     who: "Alumno",
   },
@@ -48,6 +48,34 @@ export const SCREENS = [
     description: "Conversaciones con alumnos/profesores y mensajes bloqueados por moderación.",
     task: "FE-11",
     who: "Alumno y profesor",
+  },
+  {
+    href: "/mockups/cobros",
+    title: "Cobros del profesor",
+    description: "Alias y titular, reservas por confirmar (confirmar, rechazar con motivo, ver comprobante) y devoluciones pendientes.",
+    task: "FE-19",
+    who: "Profesor",
+  },
+  {
+    href: "/mockups/planes",
+    title: "Planes",
+    description: "Comparación Gratis, Plus y Pro, con precios de ejemplo y botón para suscribirse.",
+    task: "FE-16",
+    who: "Alumno (público)",
+  },
+  {
+    href: "/mockups/mi-plan",
+    title: "Mi plan",
+    description: "Plan actual, próxima renovación, baja con confirmación e historial de cobros.",
+    task: "FE-17",
+    who: "Alumno",
+  },
+  {
+    href: "/mockups/biblioteca",
+    title: "Biblioteca",
+    description: "Material y modelos de examen por materia, con vista previa y bloqueo según el plan.",
+    task: "FE-18",
+    who: "Alumno",
   },
   {
     href: "/mockups/admin",

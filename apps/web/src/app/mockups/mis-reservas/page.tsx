@@ -1,17 +1,69 @@
-import { formatArs } from "@estudioya/shared";
-import { CalendarIcon, VideoIcon } from "lucide-react";
-import { BOOKINGS, type BookingStatus } from "../_data";
-import { Avatar, Badge, CLASS_TYPE_LABEL, Card, DesignNote, PageTitle, formatDateTime } from "../_components/ui";
+import { BOOKING_CONFIRM_WINDOW_HOURS, formatArs, isActiveBookingStatus, type BookingStatus } from "@estudioya/shared";
+import { CalendarIcon, CircleAlertIcon, HourglassIcon, RotateCcwIcon, VideoIcon } from "lucide-react";
+import Link from "next/link";
+import { BOOKINGS } from "../_data";
+import { Avatar, Badge, CLASS_TYPE_LABEL, Card, DesignNote, PageTitle, formatDateTime, formatTime } from "../_components/ui";
 
 export const metadata = { title: "Mis reservas" };
 
 const STATUS: Record<BookingStatus, { label: string; tone: "yellow" | "green" | "navy" | "red" | "neutral" }> = {
-  PENDING_PAYMENT: { label: "Falta pagar", tone: "yellow" },
+  PENDING_PAYMENT: { label: "Falta transferir", tone: "yellow" },
+  PAYMENT_REPORTED: { label: "Pago informado", tone: "yellow" },
   CONFIRMED: { label: "Confirmada", tone: "green" },
   COMPLETED: { label: "Completada", tone: "navy" },
+  REJECTED: { label: "Rechazada", tone: "red" },
   CANCELLED: { label: "Cancelada", tone: "red" },
   EXPIRED: { label: "Vencida", tone: "neutral" },
 };
+
+const CANCELLED_BY = { STUDENT: "Cancelaste vos", TEACHER: "Canceló el profesor", SYSTEM: "Cancelada por el sistema", ADMIN: "Cancelada por soporte" };
+
+/** Línea de detalle según el estado: qué pasa ahora y quién tiene que hacer algo. */
+function StatusDetail({ b }: { b: (typeof BOOKINGS)[number] }) {
+  const firstName = b.teacherName.split(" ")[0];
+  if (b.status === "PENDING_PAYMENT" && b.paymentDueAt)
+    return (
+      <p className="mt-2 text-sm text-yellow-900">
+        Transferí {formatArs(b.amountCents)} y avisá antes de las <strong>{formatTime(b.paymentDueAt)}</strong> o se libera el lugar.
+      </p>
+    );
+  if (b.status === "PAYMENT_REPORTED")
+    return (
+      <p className="mt-2 flex items-start gap-1 text-sm text-muted-foreground">
+        <HourglassIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        Esperando que {firstName} confirme tu pago (hasta {BOOKING_CONFIRM_WINDOW_HOURS} h desde tu aviso). Tu lugar sigue guardado.
+      </p>
+    );
+  if (b.status === "REJECTED")
+    return (
+      <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">
+        <strong>Motivo:</strong> {b.rejectionReason}
+      </p>
+    );
+  if (b.status === "CANCELLED")
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">{b.cancelledBy && CANCELLED_BY[b.cancelledBy]}.</span>
+        {b.refundDue && !b.refundDoneAt && (
+          <>
+            <Badge tone="yellow">
+              <RotateCcwIcon className="size-3" aria-hidden="true" /> Devolución pendiente
+            </Badge>
+            <span className="text-muted-foreground">
+              {firstName} tiene que devolverte {formatArs(b.amountCents)} por transferencia.
+            </span>
+          </>
+        )}
+        {b.refundDue && b.refundDoneAt && (
+          <Badge tone="green">
+            <RotateCcwIcon className="size-3" aria-hidden="true" /> Devolución hecha
+          </Badge>
+        )}
+      </div>
+    );
+  if (b.status === "EXPIRED") return <p className="mt-2 text-sm text-muted-foreground">No se avisó el pago a tiempo y se liberó el lugar.</p>;
+  return null;
+}
 
 function ReviewForm() {
   return (
@@ -65,8 +117,28 @@ function BookingItem({ b }: { b: (typeof BOOKINGS)[number] }) {
 
         <div className="flex flex-wrap gap-2 sm:flex-col sm:items-end">
           {b.status === "PENDING_PAYMENT" && (
-            <button type="button" className="rounded-lg bg-brand-orange-strong px-4 py-2 text-sm font-semibold text-white">
-              Pagar ahora
+            <>
+              <Link href="/mockups/reservar" className="rounded-lg bg-brand-orange-strong px-4 py-2 text-sm font-semibold text-white">
+                Ver datos para transferir
+              </Link>
+              <button type="button" className="text-sm text-destructive hover:underline">
+                Cancelar reserva
+              </button>
+            </>
+          )}
+          {b.status === "PAYMENT_REPORTED" && (
+            <button type="button" className="text-sm text-destructive hover:underline">
+              Cancelar reserva
+            </button>
+          )}
+          {b.status === "REJECTED" && (
+            <button type="button" className="inline-flex items-center gap-1 text-sm font-medium text-brand-navy hover:underline">
+              <CircleAlertIcon className="size-4" aria-hidden="true" /> Reclamar a soporte
+            </button>
+          )}
+          {b.status === "CANCELLED" && b.refundDue && !b.refundDoneAt && (
+            <button type="button" className="inline-flex items-center gap-1 text-sm font-medium text-brand-navy hover:underline">
+              <CircleAlertIcon className="size-4" aria-hidden="true" /> No recibí la devolución
             </button>
           )}
           {b.status === "CONFIRMED" && (
@@ -82,16 +154,20 @@ function BookingItem({ b }: { b: (typeof BOOKINGS)[number] }) {
           {b.status === "COMPLETED" && b.reviewed && <span className="text-sm text-muted-foreground">Ya dejaste tu reseña</span>}
         </div>
       </div>
+      <StatusDetail b={b} />
       {b.status === "COMPLETED" && !b.reviewed && <ReviewForm />}
     </Card>
   );
 }
 
 export default function MisReservasMockupPage() {
-  const upcoming = BOOKINGS.filter((b) => b.status === "PENDING_PAYMENT" || b.status === "CONFIRMED").sort((a, b) =>
-    a.startsAt.localeCompare(b.startsAt),
+  // Próximas = reservas activas (ocupan cupo): PENDING_PAYMENT, PAYMENT_REPORTED y CONFIRMED.
+  const upcoming = BOOKINGS.filter((b) => isActiveBookingStatus(b.status)).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  // Pasadas: las devoluciones pendientes primero; el resto de la más nueva a la más vieja.
+  const refundPending = (b: (typeof BOOKINGS)[number]) => (b.refundDue && !b.refundDoneAt ? 1 : 0);
+  const past = BOOKINGS.filter((b) => !upcoming.includes(b)).sort(
+    (a, b) => refundPending(b) - refundPending(a) || b.startsAt.localeCompare(a.startsAt),
   );
-  const past = BOOKINGS.filter((b) => !upcoming.includes(b));
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -122,7 +198,16 @@ export default function MisReservasMockupPage() {
 
       <div className="mt-6 space-y-2">
         <DesignNote>
-          &quot;Cancelar reserva&quot; abre una confirmación que dice si hay reembolso según BR-13 (más o menos de 24 h antes).
+          &quot;Cancelar reserva&quot; abre una confirmación que dice si corresponde devolución según BR-13 (más o menos de 24 h antes) y
+          aclara que la devolución la hace el profesor por transferencia, no EstudioYA.
+        </DesignNote>
+        <DesignNote>
+          una reserva cancelada con devolución pendiente se muestra en &quot;Pasadas&quot; pero arriba de todo, hasta que el profesor marque
+          &quot;Devolución hecha&quot;. Si no la hace, el alumno reclama por soporte (BR-13).
+        </DesignNote>
+        <DesignNote>
+          rechazada: el profesor no recibió el pago o no puede dar la clase, siempre con motivo. Si el alumno sí transfirió, reclama por soporte
+          con el comprobante.
         </DesignNote>
         <DesignNote>
           el formulario de reseña aparece solo en clases completadas sin reseña (BR-08) y no se puede editar después.

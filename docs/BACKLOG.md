@@ -18,9 +18,10 @@
 - Frontend (FE-03): registro, login, logout, header según la sesión y rutas privadas (`app/(privado)/`, ej. `/mi-cuenta`).
 - Frontend (FE-04): catálogo de facultades y materias con buscador en `/explorar`.
 - Frontend (FE-07): asistente "Quiero ser profesor" en `/quiero-ser-profesor`, con pantalla de estado de la solicitud.
-- Frontend (FE-14): mockups navegables de las pantallas principales en `/mockups` (ver [MOCKUPS](MOCKUPS.md)). La pantalla de pago quedó desactualizada por el cambio de modelo (FE-20).
+- Frontend (FE-14): mockups navegables de las pantallas principales en `/mockups` (ver [MOCKUPS](MOCKUPS.md)). Actualizados al pago por transferencia en FE-20.
 - Spike de pagos (BE-07): cerrado. Su decisión fue reemplazada por ADR 0003; lo aprendido sobre webhooks y firma se reutiliza en SUB-01.
 - Nuevo modelo de pagos y planes aprobado (PM-09): ADR 0003 y PLANES mergeados.
+- Frontend (FE-20): mockups actualizados al pago por transferencia (reserva, "Mis reservas") y nuevas pantallas de cobros del profesor, planes, "Mi plan" y biblioteca (ver [MOCKUPS](MOCKUPS.md)).
 - Base preparada para pagos por transferencia (BE-17): sin comisión en el código ni en la base, estados `PAYMENT_REPORTED` y `REJECTED`, alias y titular del profesor, `paymentAliasSchema` y `BOOKING_STATUSES` en `packages/shared`.
 
 **Todavía no existe:** búsqueda de profesores en la web, agenda y reservas, confirmación de pagos por transferencia, suscripciones, contenido premium, chat y reseñas.
@@ -76,7 +77,7 @@
 
 ## 5. Listo para tomar ahora (P0)
 
-Estas tareas **no dependen de nadie más**. Sugerencia de reparto: una persona en BE-17 y BE-15, otra en FE-20 (FE-07 ya está hecha), y la tercera en PM-09, PM-01 y PM-02.
+Estas tareas **no dependen de nadie más**. Sugerencia de reparto: una persona en BE-15, otra en BE-13, y la tercera en PM-01 y PM-02.
 
 ### ✅ FE-01 · Base visual del frontend · P0 · M
 - [x] Configurar Tailwind CSS y una librería de componentes (propuesta: shadcn/ui), tipografía y paleta de colores.
@@ -143,12 +144,13 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 - **Criterio:** `npm run db:validate`, `typecheck` y `lint` en verde; la migración se aplica sobre una base limpia y sobre una con datos del seed.
 - **Depende de:** PM-09 (hecha).
 
-### FE-20 · Actualizar los mockups al nuevo modelo · P0 · M
-- [ ] `/mockups/reservar`: sin contador de 10 min ni botón a Mercado Pago. Muestra monto, alias y titular con botón "Copiar", plazo para transferir, botón "Ya transferí" con comprobante opcional y aviso "El profesor confirma tu pago".
-- [ ] `/mockups/mis-reservas`: estados nuevos (pendiente de pago, pago informado, confirmada, rechazada) y "Devolución pendiente".
-- [ ] Nueva pantalla del profesor: reservas por confirmar (confirmar, rechazar con motivo, ver comprobante) y carga del alias.
-- [ ] Nuevas pantallas: `/mockups/planes` (comparación Gratis, Plus y Pro), `/mockups/mi-plan` y `/mockups/biblioteca` (material con vista previa y bloqueo por plan).
-- [ ] Actualizar [MOCKUPS.md](MOCKUPS.md).
+### ✅ FE-20 · Actualizar los mockups al nuevo modelo · P0 · M
+- [x] `/mockups/reservar`: sin contador de 10 min ni botón a Mercado Pago. Muestra monto, alias y titular con botón "Copiar", plazo para transferir, botón "Ya transferí" con comprobante opcional y aviso "El profesor confirma tu pago".
+- [x] `/mockups/mis-reservas`: estados nuevos (pendiente de pago, pago informado, confirmada, rechazada) y "Devolución pendiente".
+- [x] Nueva pantalla del profesor (`/mockups/cobros`): reservas por confirmar (confirmar, rechazar con motivo, ver comprobante), carga del alias y devoluciones pendientes.
+- [x] Nuevas pantallas: `/mockups/planes` (comparación Gratis, Plus y Pro), `/mockups/mi-plan` y `/mockups/biblioteca` (material con vista previa y bloqueo por plan).
+- [x] Actualizar [MOCKUPS.md](MOCKUPS.md).
+- Pendiente: que el equipo revise el diseño en el PR. Quedó una pregunta abierta para BR-13: a qué cuenta devuelve el profesor (la base no guarda el alias del alumno).
 - **Depende de:** nada.
 
 ### BE-15 · Tests automáticos · P0 · M
@@ -180,7 +182,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | FE-17 | **Suscribirse y "Mi plan"**: ir al checkout, volver y esperar la activación (el estado lo da la API, no la redirección), ver plan, próxima renovación, dar de baja e historial de cobros | P2 | M | SUB-03, SUB-05 |
 | FE-18 | **Biblioteca** por materia: listado, vista previa para todos y material completo o soluciones según las claves del usuario, con invitación a suscribirse | P2 | L | CNT-03, SUB-04 |
 | FE-19 | **Panel de cobros del profesor:** cargar alias y titular; reservas por confirmar (confirmar, rechazar con motivo, ver comprobante); marcar "Devolución hecha" | P1 | M | BE-08, FE-20 |
-| FE-20 | Actualizar los mockups al nuevo modelo (ver §5) | P0 | M | — |
+| FE-20 | ✅ Actualizar los mockups al nuevo modelo (ver §5) | P0 | M | — |
 
 ## 7. Backend
 
@@ -253,8 +255,7 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 
 ## 11. Orden sugerido
 
-1. **Ahora:** PM-09 (aprobar ADR 0003 y PLANES) · BE-17 · FE-20 · BE-15 · ~~FE-07~~ (hecha) · PM-01, PM-02.
-1. **Ahora:** FE-20 · BE-15 · FE-07 · BE-13 · PM-01, PM-02. (PM-09 y BE-17 hechas.)
+1. **Ahora:** BE-15 · BE-13 · PM-01, PM-02. (PM-09, BE-17, FE-07 y FE-20 hechas.)
 2. **Etapa 1 · Reservas con transferencia:** D-07 resuelta → BE-01, BE-02 → BE-04 → BE-08 → FE-10, FE-19. En paralelo: FE-05, FE-06, FE-08, BE-13, BE-05, BE-06.
 3. **Etapa 2 · Suscripciones** (sin vender todavía): SUB-01 → SUB-02 → SUB-03, SUB-04, SUB-05 → FE-16, FE-17.
 4. **Etapa 3 · Contenido:** CNT-01 → CNT-02, CNT-03 → FE-18; PM-08 y CNT-04 → **se abre la venta de Plus**.
