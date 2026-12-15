@@ -3,12 +3,9 @@ import { randomUUID } from 'node:crypto';
 import {
   ALLOWED_DOCUMENT_FORMATS_LABEL,
   DOCUMENT_LABELS,
-  formatArs,
-  isPriceInRange,
   MAX_DOCUMENT_BYTES,
   MAX_DOCUMENTS_PER_APPLICATION,
   missingDocuments,
-  PRICE_RANGE_CENTS,
   type TeacherApplicationDto,
   type TeacherApplicationInput,
   type UploadDocumentInput,
@@ -24,6 +21,7 @@ import {
   toDocumentDto,
   type ProfileWithRelations,
 } from './teacher-application.mapper';
+import { priceOutOfRange, validateOfferPrices } from './teacher-prices';
 
 /** Estados en los que el profesor todavía puede modificar su solicitud. */
 const EDITABLE = ['DRAFT', 'REJECTED'] as const;
@@ -196,7 +194,7 @@ export class TeacherApplicationsService {
     });
   }
 
-  /** Verifica que la facultad y las materias existan y que los precios respeten el rango (BR-03, BR-04). */
+  /** Verifica que la facultad y las materias existan y que los precios respeten el rango (BR-03, BR-04, ver teacher-prices.ts). */
   private async validateCatalogAndPrices(input: TeacherApplicationInput): Promise<void> {
     const errors: { field: string; message: string }[] = [];
 
@@ -221,43 +219,8 @@ export class TeacherApplicationsService {
       throw new ApiProblem(400, 'VALIDATION_ERROR', 'Solicitud inválida', undefined, errors);
     }
 
-    const priceErrors: { field: string; message: string }[] = [];
-    input.subjects.forEach((s, i) => {
-      if (s.individualPriceCents !== undefined && !isPriceInRange('INDIVIDUAL', s.individualPriceCents)) {
-        const r = PRICE_RANGE_CENTS.INDIVIDUAL;
-        priceErrors.push({
-          field: `subjects.${i}.individualPriceCents`,
-          message: `Debe estar entre ${formatArs(r.min)} y ${formatArs(r.max)} por hora.`,
-        });
-      }
-      if (s.groupPriceCents !== undefined && !isPriceInRange('GROUP', s.groupPriceCents)) {
-        const r = PRICE_RANGE_CENTS.GROUP;
-        priceErrors.push({
-          field: `subjects.${i}.groupPriceCents`,
-          message: `Debe estar entre ${formatArs(r.min)} y ${formatArs(r.max)} por hora, por alumno.`,
-        });
-      }
-      // BR-04: el precio grupal por alumno debe ser menor que el individual.
-      if (
-        s.individualPriceCents !== undefined &&
-        s.groupPriceCents !== undefined &&
-        s.groupPriceCents >= s.individualPriceCents
-      ) {
-        priceErrors.push({
-          field: `subjects.${i}.groupPriceCents`,
-          message: 'El precio grupal por alumno debe ser menor que el individual.',
-        });
-      }
-    });
-    if (priceErrors.length > 0) {
-      throw new ApiProblem(
-        422,
-        'PRICE_OUT_OF_RANGE',
-        'Precio fuera del rango permitido',
-        'Revisá los precios indicados.',
-        priceErrors,
-      );
-    }
+    const priceErrors = input.subjects.flatMap((s, i) => validateOfferPrices(s, `subjects.${i}.`));
+    if (priceErrors.length > 0) throw priceOutOfRange(priceErrors);
   }
 }
 

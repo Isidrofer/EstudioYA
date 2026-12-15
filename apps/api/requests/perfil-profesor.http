@@ -1,0 +1,81 @@
+# Perfil del profesor ya aprobado (BE-13). Extensión "REST Client" de VS Code.
+#
+# ANTES: tener un profesor APROBADO. Seguí profesores-y-admin.http hasta el paso de aprobar y
+# después iniciá sesión acá con el mismo usuario (paso 1). Todo usa la cookie de esa sesión.
+# Para la foto, poné en esta carpeta (apps/api/requests/) una imagen llamada foto.jpg (o foto.png).
+
+@baseUrl = http://localhost:4000/api/v1
+
+### 1. Login del profesor
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "email": "profe@ejemplo.com", "password": "una-clave-larga-123" }
+
+### 2. Mi perfil completo (incluye datos de cobro y qué falta para recibir reservas)
+GET {{baseUrl}}/teachers/me
+
+### 3. Cambiar la bio y aceptar consultas posclase
+PATCH {{baseUrl}}/teachers/me
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{
+  "bio": "Ingeniero recibido. Preparo parciales y finales de análisis con guías propias.",
+  "acceptsPostClassQuestions": true
+}
+
+### 3b. Intentar cambiar un dato verificado → 400 (se cambia por soporte)
+PATCH {{baseUrl}}/teachers/me
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "careerName": "Otra carrera" }
+
+### 4. Agregar una materia o cambiar sus precios (REEMPLAZAR el id; ver GET /subjects)
+# Reemplaza la oferta: un precio que no mandás deja de ofrecerse. Centavos: 1500000 = $15.000
+PUT {{baseUrl}}/teachers/me/subjects/REEMPLAZAR-ID-MATERIA
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "individualPriceCents": 1500000, "groupPriceCents": 800000 }
+
+### 4b. Precio fuera de rango → 422 PRICE_OUT_OF_RANGE
+PUT {{baseUrl}}/teachers/me/subjects/REEMPLAZAR-ID-MATERIA
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "individualPriceCents": 100 }
+
+### 5. Dejar de dictar una materia (409 si es la única o si tiene horarios publicados)
+DELETE {{baseUrl}}/teachers/me/subjects/REEMPLAZAR-ID-MATERIA
+X-Requested-With: estudioya
+
+### 6. Datos de cobro: ver
+GET {{baseUrl}}/teachers/me/payment-info
+
+### 7. Datos de cobro: guardar (alias de 6 a 20: letras, números, punto y guion)
+PUT {{baseUrl}}/teachers/me/payment-info
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "paymentAlias": "pablo.gomez.mp", "paymentHolderName": "Pablo Andrés Gómez" }
+
+### 8. Subir o reemplazar la foto (JPG o PNG, hasta 2 MB). Se le quitan los metadatos.
+POST {{baseUrl}}/teachers/me/avatar
+X-Requested-With: estudioya
+Content-Type: multipart/form-data; boundary=----EstudioYA
+
+------EstudioYA
+Content-Disposition: form-data; name="file"; filename="foto.jpg"
+Content-Type: image/jpeg
+
+< ./foto.jpg
+------EstudioYA--
+
+### 9. Ver la foto pública: copiá el avatarUrl que devolvió el paso 8 (o el paso 2) y abrilo en el navegador.
+
+### 10. Borrar la foto
+DELETE {{baseUrl}}/teachers/me/avatar
+X-Requested-With: estudioya

@@ -89,7 +89,7 @@ Cada módulo vive en `apps/api/src/modules/<nombre>/` con su controller, service
 | `auth` | Registro, login, logout, refresh, `me`, guards y roles (Google: pendiente) | ✅ |
 | `users` | Perfil del usuario | ⬜ |
 | `catalog` | Facultades y materias | ✅ |
-| `teachers` | Solicitud de alta de profesor (datos, materias y precios, certificados). Búsqueda y perfil público (`TeachersController`). Pendiente: ranking real (`rankingScore`) y edición del perfil | ✅ |
+| `teachers` | Solicitud de alta de profesor (datos, materias y precios, certificados). Búsqueda y perfil público (`TeachersController`). Perfil del profesor aprobado (`TeacherProfileController`, `teachers/me`): bio, consultas posclase, materias y precios, datos de cobro y foto. Pendiente: ranking real (`rankingScore`) | ✅ |
 | `storage` | Almacenamiento privado de archivos (disco local en desarrollo) | ✅ |
 | `availability` | Slots de disponibilidad del profesor | ⬜ |
 | `bookings` | Reservas, cupos, cancelaciones, vencimientos, datos de cobro del profesor, aviso y confirmación del pago por transferencia, devoluciones pendientes | ⬜ |
@@ -252,14 +252,18 @@ Prefijo `/api/v1`. *Acceso:* **P** público · **S** estudiante · **T** profeso
 |---|---|---|---|---|
 | GET | `/teachers` | P | Búsqueda de profesores `APPROVED` con cuenta activa (`Paginated<TeacherCardDto>`). Filtros: `facultyId` (facultad de la materia), `subjectId`, `classType`, `minPrice` y `maxPrice` (centavos por hora), `minRating`, `sort` (`recommended` por defecto, `price_asc`, `price_desc`, `rating_desc`), `page`, `pageSize`. Los filtros de materia, tipo de clase y precio se evalúan sobre la **misma** materia del profesor. Sin `modality` por ahora (la modalidad vive en los horarios, no en la materia). Ver nota abajo | ✅ |
 | GET | `/teachers/:teacherId` | P | Perfil público (`TeacherProfileDto`): bio, materias con precios y estadísticas. Profesor inexistente o no aprobado: `404` | ✅ |
+| GET | `/teachers/:teacherId/avatar` | P | Foto de perfil (JPG o PNG) de un profesor visible; `404` si no tiene. La URL de los DTOs (`avatarUrl`) lleva `?v=` y cambia con cada foto. Responde con `Cache-Control: public, max-age=86400` y `Cross-Origin-Resource-Policy: cross-origin` (para mostrarla desde la web) | ✅ |
 | GET | `/teachers/:teacherId/reviews` | P | Reseñas paginadas | ⬜ |
 | GET | `/teachers/:teacherId/availability?from=&to=` | P | Slots abiertos con cupos libres | ⬜ |
-| PATCH | `/teachers/me` | T | Edita su perfil | ⬜ |
-| PUT | `/teachers/me/subjects/:subjectId` | T | Define precios (`individualPriceCents`, `groupPriceCents`) dentro del rango | ⬜ |
-| DELETE | `/teachers/me/subjects/:subjectId` | T | Deja de dictar la materia | ⬜ |
+| GET | `/teachers/me` | T | Perfil propio completo (`TeacherOwnProfileDto`): datos, materias, datos de cobro y `canReceiveBookings` / `missingForBookings` (`APPROVAL`, `SUBJECTS`, `PAYMENT_INFO`). Se puede leer también estando `SUSPENDED` | ✅ |
+| PATCH | `/teachers/me` | T | Edita `bio` y `acceptsPostClassQuestions` (`teacherProfileUpdateSchema`). Tipo, facultad, carrera y año de egreso están verificados con la documentación y no se editan (`400`; se cambian por soporte) | ✅ |
+| PUT | `/teachers/me/subjects/:subjectId` | T | Agrega la materia o **reemplaza** sus precios (`teacherSubjectPricesSchema`): el precio que no se manda deja de ofrecerse. Rango y BR-04: `422 PRICE_OUT_OF_RANGE`. No afecta horarios ni reservas existentes (copian el precio) | ✅ |
+| DELETE | `/teachers/me/subjects/:subjectId` | T | Deja de dictar la materia. `409` si es la única o si tiene horarios abiertos a futuro | ✅ |
+| POST | `/teachers/me/avatar` | T | Sube o reemplaza la foto (`multipart/form-data`, campo `file`, JPG o PNG, máx. 2 MB). Se valida por contenido y se le quitan los metadatos (EXIF/GPS, textos) salvo la orientación | ✅ |
+| DELETE | `/teachers/me/avatar` | T | Borra la foto (`204`) | ✅ |
 | POST | `/teachers/me/availability` | T | Crea slot (`subjectId`, `classType`, `modality`, `startsAt`, `endsAt`, cupos) | ⬜ |
 | DELETE | `/teachers/me/availability/:slotId` | T | Cancela slot (cancela sus reservas; las ya pagadas quedan con devolución pendiente, BR-13) | ⬜ |
-| GET · PUT | `/teachers/me/payment-info` | T | Lee / guarda alias y titular (`paymentAliasSchema`). Obligatorios para recibir reservas (BR-20) | ⬜ |
+| GET · PUT | `/teachers/me/payment-info` | T | Lee / guarda alias y titular juntos (`teacherPaymentInfoSchema`). Obligatorios para recibir reservas (BR-20) | ✅ |
 
 > **Nota sobre la búsqueda:** el orden `recommended` usa `rankingScore` (hoy 0 para todos) y desempata por fecha de aprobación. Los órdenes por precio se calculan en memoria sobre filas livianas (id + precios) de los profesores que cumplen los filtros, y recién después se cargan los datos completos de la página pedida. Es suficiente para la beta; si el volumen crece, mover ese paso a SQL. `rankingScore`, el estado y los datos de cobro nunca se exponen.
 
@@ -410,6 +414,7 @@ Plantilla completa en [`.env.example`](../.env.example). Nunca se sube `.env`.
 | Variable | Uso |
 |---|---|
 | `API_PORT`, `WEB_PORT`, `WEB_URL`, `NEXT_PUBLIC_API_URL` | Puertos y URLs entre web y API (`NEXT_PUBLIC_API_URL` la lee la web desde `apps/web/.env.local`) |
+| `API_PUBLIC_URL` | URL pública de la API para links que abre el navegador, como la foto de perfil (por defecto `http://localhost:${API_PORT}/api/v1`) |
 | `POSTGRES_*`, `DATABASE_URL` | Base de datos |
 | `RABBITMQ_*`, `RABBITMQ_URL` | Broker |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL` | Sesiones |
@@ -431,7 +436,8 @@ Plantilla completa en [`.env.example`](../.env.example). Nunca se sube `.env`.
 - No se guardan tokens de Mercado Pago de los profesores (ADR 0003). El alias del profesor solo se expone según BR-20. Los **comprobantes de pago** van al almacenamiento privado, se validan por contenido y solo los descargan el profesor de la reserva y los admins.
 - Webhooks: validar firma `x-signature` y consultar la suscripción o el pago a la API de Mercado Pago antes de confiar en el payload. Los beneficios pagos se habilitan solo desde el backend (BR-19).
 - Documentos de verificación en almacenamiento privado: nunca se sirven como archivos estáticos; solo los descarga un `ADMIN` autenticado a través de la API. El tipo se valida por el **contenido** del archivo (firma PDF/PNG/JPG), el nombre original se sanea y la ruta de guardado la genera el servidor (el usuario no la controla).
-- Al aprobar a un profesor, su access token sigue diciendo `STUDENT` hasta que se renueve (máx. 15 min); `GET /auth/me` y el refresh ya devuelven el rol actualizado.
+- Al aprobar a un profesor, su access token sigue diciendo `STUDENT` hasta que se renueve (máx. 15 min); `GET /auth/me` y el refresh ya devuelven el rol actualizado. Por eso `/teachers/me` decide el acceso con el estado del perfil en la base (`APPROVED`; lectura también `SUSPENDED`) y no con el rol del token.
+- Fotos de perfil: son lo único público del almacenamiento. Se validan por contenido (solo JPG/PNG, máx. 2 MB), se les quitan los metadatos (`common/image-metadata.ts`: EXIF con GPS, XMP, IPTC, comentarios y textos de PNG; solo se conserva la orientación) y la clave la genera el servidor. Pendiente: redimensionar (cuando se pueda sumar `sharp`).
 - Cabeceras de seguridad (helmet), CORS restringido, límite de tasa (§6.22), validación de toda entrada con Zod.
 - Logs sin datos sensibles (sin contraseñas, tokens ni contenido de documentos).
 - Auditoría: registrar acciones de admin (aprobaciones, cambios de configuración).
