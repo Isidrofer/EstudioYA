@@ -132,7 +132,7 @@ flowchart LR
 - **Disputas de pago** (el alumno dice que pagó y el profesor no confirma, o falta una devolución): la plataforma no puede devolver dinero. Mitigación: comprobante opcional, plazos con vencimiento, soporte, tasa de rechazos visible y suspensión de profesores (BR-11).
 - **Ingresos solo por suscripción:** cada clase deja $0 a la plataforma. El modelo depende de que haya contenido y suscriptores ([PLANES §10](../PLANES.md#10-cómo-sabemos-si-funciona)). Mitigación: lanzar Plus recién con contenido suficiente y medir conversión desde la beta.
 - **Experiencia de pago menos automática:** el alumno sale de la app para transferir y espera la confirmación. Mitigación: copiar alias y monto con un toque, recordatorios y avisos por email.
-- **Clases fuera de la app:** ya no cuestan comisión, pero sí reseñas, ranking y beneficios Pro (chat posclase). Se revisa BR-14 (bloqueo de datos de contacto).
+- **Clases fuera de la app:** ya no cuestan comisión, pero sí reseñas, ranking y beneficios Pro (chat posclase). Por eso el chat ya no bloquea datos de contacto (BR-14, D-02).
 
 ## 7. Implicancias legales y fiscales (para PM-03)
 

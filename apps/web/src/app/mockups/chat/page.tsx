@@ -63,8 +63,7 @@ export default function ChatMockupPage() {
                     <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
                       <ShieldAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                       <span>
-                        Este mensaje no se envió porque tiene datos de contacto. Para cuidarte, toda la comunicación queda
-                        dentro de EstudioYA.
+                        Este mensaje no se envió porque tiene lenguaje ofensivo. Revisalo y volvé a escribirlo.
                       </span>
                     </div>
                   ) : (
@@ -105,8 +104,8 @@ export default function ChatMockupPage() {
 
       <div className="mt-6 space-y-2">
         <DesignNote>
-          el bloqueo de teléfonos, emails y links es BR-14 (por confirmar, D-02). El mensaje bloqueado solo lo ve quien lo
-          escribió.
+          BR-14 (confirmada, D-02): se bloquean los insultos, no los teléfonos, emails ni links. El mensaje bloqueado
+          solo lo ve quien lo escribió.
         </DesignNote>
         <DesignNote>en celular la lista y la conversación son dos pantallas: se entra a una conversación y se vuelve con ←.</DesignNote>
       </div>

@@ -62,7 +62,7 @@
 | ID | Decisión | Propuesta actual | Bloquea |
 |---|---|---|---|
 | D-01 | ✅ Rango de precios por hora definitivo | **Resuelta:** individual $12.500–$25.000; grupal $8.000–$15.000 por alumno | BE-12 |
-| D-02 | Reglas "por confirmar" de `ARCHITECTURE.md` §5. **Resueltas:** plazo para transferir (BR-06, **10 min**), plazo del profesor para confirmar (BR-12, **24 h**), cancelación y devolución (BR-13, se mantiene). **Abiertas:** BR-04 (grupal menor que individual), BR-09 (paso a `COMPLETED`) y BR-14 (chat y datos de contacto) | Las del documento y [ADR 0003 §3](adr/0003-pago-directo-y-suscripciones.md#3-flujo-de-reserva-y-pago-de-una-clase) | BE-04, BE-08, BE-10 |
+| D-02 | ✅ Reglas "por confirmar" de `ARCHITECTURE.md` §5, **todas resueltas:** plazo para transferir (BR-06, **10 min**), plazo del profesor para confirmar (BR-12, **24 h**), cancelación y devolución (BR-13, se mantiene), grupal menor que individual (BR-04, se mantiene), paso a `COMPLETED` (BR-09, se mantiene) y chat sin bloqueo de datos de contacto (BR-14) | Las del documento y [ADR 0003 §3](adr/0003-pago-directo-y-suscripciones.md#3-flujo-de-reserva-y-pago-de-una-clase) | BE-04, BE-08, BE-10 |
 | D-03 | Videollamada | Link externo que pega el profesor | BE-01 |
 | D-07 | **Agenda del profesor:** grilla semanal que genera horarios de las próximas 4 semanas (propuesta) vs. cargar cada horario a mano | Grilla semanal | BE-01, BE-02, FE-09 |
 | D-09 | Precio de Plus y Pro | Menos que media hora (Plus) y que una hora (Pro) de clase al precio mínimo; validar con encuesta ([PLANES §3](PLANES.md#3-cómo-se-compra)) | SUB-02, PM-07 |
@@ -192,12 +192,12 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 |---|---|---|---|---|
 | BE-01 | **Agenda semanal del profesor:** nueva tabla de disponibilidad por día/hora/materia/tipo de clase + endpoints para crear, editar y borrar. Requiere migración | P1 | L | ⛔ D-07, D-03 |
 | BE-02 | **Generación de horarios reservables:** a partir de la agenda semanal, crear los `availability_slots` de las próximas 4 semanas (al guardar y con un job diario). Respeta las restricciones contra solapamientos | P1 | M | BE-01 |
-| BE-04 | **Reservas:** crear reserva (transacción con bloqueo del slot, ver `DATABASE.md`) que devuelve monto, `paymentDueAt` y alias y titular del profesor; listar (como alumno o profesor), ver detalle, cancelar según BR-13 (marca `refundDue` si corresponde) | P1 | L | BE-02, BE-17, ⛔ D-02 |
+| BE-04 | **Reservas:** crear reserva (transacción con bloqueo del slot, ver `DATABASE.md`) que devuelve monto, `paymentDueAt` y alias y titular del profesor; listar (como alumno o profesor), ver detalle, cancelar según BR-13 (marca `refundDue` si corresponde) | P1 | L | BE-02, BE-17 |
 | BE-05 | **Mensajería:** módulo RabbitMQ (exchange, colas, reintentos y dead-letter) y publicador del patrón *outbox* (ya se escriben eventos `teacher.approved` y `teacher.rejected` que nadie publica todavía) | P1 | L | — |
 | BE-06 | **Emails** (Mailpit en desarrollo): aprobación/rechazo de profesor; reserva creada (al profesor), pago informado, confirmada, rechazada, cancelada y recordatorio de clase; avisos de suscripción (SUB-05) | P1 | M | BE-05 |
 | BE-08 | **Datos de cobro y confirmación de pagos por transferencia:** `GET/PUT /teachers/me/payment-info` (alias y titular, obligatorios para recibir reservas); `POST /bookings/:id/payment-report` (comprobante opcional, `multipart/form-data`); `GET /bookings/:id/payment-proof` (profesor de la reserva y admin); `POST /bookings/:id/confirm`, `POST /bookings/:id/reject` y `POST /bookings/:id/refund-done`; jobs de vencimiento (`PENDING_PAYMENT` → `EXPIRED`), recordatorios al profesor y cancelación al inicio si no confirmó (BR-12); eventos en el outbox | P1 | L | BE-04, BE-05 |
 | BE-09 | **Reseñas y ranking:** `POST /bookings/:id/review` (solo clases completadas), recálculo de puntaje, horas, tasa de cancelación y **tasa de pagos rechazados o sin confirmar** según BR-10 | P2 | M | BE-04, BE-05 |
-| BE-10 | **Chat:** conversaciones, mensajes, WebSocket, filtro de insultos, reportes de mensajes. Revisar si se sigue bloqueando datos de contacto (BR-14, ⛔ D-02) | P2 | L | BE-04, ⛔ D-02 |
+| BE-10 | **Chat:** conversaciones, mensajes, WebSocket, filtro de insultos, reportes de mensajes. No se bloquean datos de contacto (BR-14) | P2 | L | BE-04 |
 | BE-11 | ✅ **Soporte:** `GET /faq`, `POST /support/tickets`, gestión en admin (`/admin/faq`, `/admin/support/tickets`) | P1 | M | — |
 | BE-12 | **Administración:** pasar el rango de precios y los plazos de reserva a `platform_settings` (editable), suspender/reactivar profesores (por ejemplo, por devoluciones no hechas), ver reservas en disputa, cola de mensajes reportados | P2 | M | ⛔ D-01 |
 | BE-13 | ✅ **Gestión del perfil del profesor:** `PATCH /teachers/me`, editar materias y precios después de aprobado, foto de perfil, opción "Acepto consultas posclase" (y datos de cobro `GET/PUT /teachers/me/payment-info`) | P1 | M | — |
@@ -244,7 +244,7 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 | OPS-07 | Formatear todo el repo con Prettier y agregar `format:check` al CI (en un PR aparte para no romper ramas) | P1 | S | OPS-01 |
 | OPS-06 | Tests end-to-end del flujo principal con Playwright (registro → reserva → pago informado → confirmación) | P2 | L | FE-10, FE-19 |
 | ✅ PM-01 | Definir el rango de precios definitivo (D-01): individual $12.500–$25.000, grupal $8.000–$15.000 por alumno, aplicados en `PRICE_RANGE_CENTS` | P0 | S | — |
-| PM-02 | Resolver las reglas "por confirmar" (D-02). Hecho: BR-06 (10 min, `BOOKING_PAYMENT_WINDOW_MINUTES`), BR-12 (24 h) y BR-13 (sin cambios). Falta: BR-04, BR-09 y BR-14 | P0 | S | — |
+| PM-02 | Resolver las reglas "por confirmar" (D-02). ✅ BR-06 (10 min, `BOOKING_PAYMENT_WINDOW_MINUTES`), BR-12 (24 h), BR-13, BR-04 y BR-09 (sin cambios) y BR-14 (sin bloqueo de datos de contacto) | P0 | S | — |
 | PM-03 | Consultar contador (facturación de suscripciones; facturación de las clases por los profesores) y abogado (términos de la suscripción, botones de baja y de arrepentimiento, disputas de pago, licencia del contenido, grabaciones, privacidad). Preguntas en ADR 0003 §7 | P1 | M | — |
 | PM-04 | Cargar el catálogo **real** de facultades y materias de la universidad (reemplaza los datos de ejemplo del seed) | P1 | S | — |
 | PM-05 | Captar profesores para una beta cerrada en 1–2 facultades | P1 | M | BE-03, FE-07 |

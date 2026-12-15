@@ -377,7 +377,7 @@ model Message {
   senderId       String        @db.Uuid
   body           String
   status         MessageStatus @default(VISIBLE)
-  /// Motivo si el filtro lo marcó o bloqueó (insulto, dato de contacto, link).
+  /// Motivo si el filtro lo marcó o bloqueó (insulto; BR-14).
   flagReason     String?
   createdAt      DateTime      @default(now()) @db.Timestamptz(3)
 

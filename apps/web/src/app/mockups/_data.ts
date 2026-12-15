@@ -293,7 +293,8 @@ export const CONVERSATIONS = [
 export const MESSAGES = [
   { id: "m1", fromMe: true, text: "Hola Lucía, reservé para el viernes. ¿Vemos límites y derivadas?", sentAt: "2026-11-24T17:58:00.000Z" },
   { id: "m2", fromMe: false, text: "¡Hola! Sí, perfecto. Arrancamos con límites y si llegamos vemos derivadas.", sentAt: "2026-11-24T18:05:00.000Z" },
-  { id: "m3", fromMe: true, text: "Te paso mi número así coordinamos mejor: 11 5555-5555", sentAt: "2026-11-24T18:08:00.000Z", blocked: true },
+  { id: "m3", fromMe: true, text: "Te paso mi número así coordinamos mejor: 11 5555-5555", sentAt: "2026-11-24T18:08:00.000Z" },
+  { id: "m3b", fromMe: true, text: "(mensaje con insultos)", sentAt: "2026-11-24T18:10:00.000Z", blocked: true },
   { id: "m4", fromMe: false, text: "Dale, traé los ejercicios del parcial 2025.", sentAt: "2026-11-24T18:12:00.000Z" },
 ];
 
