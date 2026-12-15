@@ -2,9 +2,11 @@
 
 import { LogOutIcon } from "lucide-react";
 import type { Role } from "@estudioya/shared";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useLogout } from "@/hooks/use-logout";
 import { useSession } from "@/hooks/use-session";
+import { cn } from "@/lib/utils";
 
 const ROLE_LABELS: Record<Role, string> = {
   STUDENT: "Alumno",
@@ -35,6 +37,25 @@ export default function MyAccount() {
           <dd className="font-medium">{ROLE_LABELS[user.role] ?? user.role}</dd>
         </dl>
       </div>
+
+      {user.role !== "ADMIN" && (
+        <div className="mt-6 rounded-xl border border-border bg-white p-6 shadow-sm">
+          <h2 className="font-semibold text-brand-navy">
+            {user.role === "TEACHER" ? "Tu perfil de profesor" : "¿Querés dar clases?"}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {user.role === "TEACHER"
+              ? "Mirá el estado de tu solicitud de profesor."
+              : "Si sos estudiante avanzado o graduado, completá tu solicitud para ser profesor."}
+          </p>
+          <Link
+            href="/quiero-ser-profesor"
+            className={cn(buttonVariants({ size: "lg" }), "mt-4 bg-brand-orange-strong font-semibold text-white hover:opacity-90")}
+          >
+            {user.role === "TEACHER" ? "Ver mi solicitud" : "Quiero ser profesor"}
+          </Link>
+        </div>
+      )}
 
       <Button
         variant="outline"
