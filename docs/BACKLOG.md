@@ -1,7 +1,7 @@
 # Backlog de EstudioYA
 
 > Lista de trabajo para el equipo. Cualquiera puede tomar tareas **sin esperar** a que otra persona esté conectada.
-> Última actualización: 2026-12-02 · Antes de empezar leer: [README](../README.md) → [ARCHITECTURE](ARCHITECTURE.md) → [DATABASE](DATABASE.md) → [PLANES](PLANES.md).
+> Última actualización: 2026-12-15 · Antes de empezar leer: [README](../README.md) → [ARCHITECTURE](ARCHITECTURE.md) → [DATABASE](DATABASE.md) → [PLANES](PLANES.md).
 
 ## 1. Estado actual
 
@@ -17,6 +17,7 @@
 - Frontend (FE-01, FE-02): base visual, layout y página de inicio; cliente de la API (`apps/web/src/lib/api.ts`), TanStack Query y hook `useSession()`.
 - Frontend (FE-03): registro, login, logout, header según la sesión y rutas privadas (`app/(privado)/`, ej. `/mi-cuenta`).
 - Frontend (FE-04): catálogo de facultades y materias con buscador en `/explorar`.
+- Frontend (FE-07): asistente "Quiero ser profesor" en `/quiero-ser-profesor`, con pantalla de estado de la solicitud.
 - Frontend (FE-14): mockups navegables de las pantallas principales en `/mockups` (ver [MOCKUPS](MOCKUPS.md)). La pantalla de pago quedó desactualizada por el cambio de modelo (FE-20).
 - Spike de pagos (BE-07): cerrado. Su decisión fue reemplazada por ADR 0003; lo aprendido sobre webhooks y firma se reutiliza en SUB-01.
 
@@ -75,7 +76,7 @@
 
 ## 5. Listo para tomar ahora (P0)
 
-Estas tareas **no dependen de nadie más**. Sugerencia de reparto: una persona en BE-17 y BE-15, otra en FE-20 y FE-07, y la tercera en PM-09, PM-01 y PM-02.
+Estas tareas **no dependen de nadie más**. Sugerencia de reparto: una persona en BE-17 y BE-15, otra en FE-20 (FE-07 ya está hecha), y la tercera en PM-09, PM-01 y PM-02.
 
 ### ✅ FE-01 · Base visual del frontend · P0 · M
 - [x] Configurar Tailwind CSS y una librería de componentes (propuesta: shadcn/ui), tipografía y paleta de colores.
@@ -165,7 +166,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | FE-04 | ✅ Explorar catálogo: lista de facultades → materias, con buscador (`/faculties`, `/subjects`) | P0 | S | FE-01, FE-02 |
 | FE-05 | Búsqueda de profesores con filtros (facultad, materia, precio, tipo de clase) y tarjetas de profesor | P1 | L | BE-03, FE-04 |
 | FE-06 | Perfil público de un profesor (materias, precios, reseñas, horarios disponibles). **Sin alias ni datos de cobro** (BR-20) | P1 | M | BE-03 |
-| FE-07 | **Asistente "Quiero ser profesor"**: datos, materias con precios (validar con `isPriceInRange`), subida de certificados con los documentos que faltan (`missingDocuments`), envío y pantalla de estado (borrador / en revisión / rechazada con motivo / aprobada). El alias se carga después de aprobado (FE-19) | P0 | L | FE-03 |
+| FE-07 | ✅ **Asistente "Quiero ser profesor"**: datos, materias con precios (validar con `isPriceInRange`), subida de certificados con los documentos que faltan (`missingDocuments`), envío y pantalla de estado (borrador / en revisión / rechazada con motivo / aprobada). El alias se carga después de aprobado (FE-19) | P0 | L | FE-03 |
 | FE-08 | **Panel de administración:** solicitudes pendientes, detalle, descarga de documentos, aprobar y rechazar con motivo (solo `ADMIN`) | P1 | M | FE-03 |
 | FE-09 | Pantalla del profesor para armar su agenda (días, horarios, materias) | P1 | L | ⛔ D-07, BE-01 |
 | FE-10 | **Reserva de clase:** elegir horario, ver monto, alias y titular (botón "Copiar"), plazo para transferir, "Ya transferí" con comprobante opcional, estado de la reserva y "Mis reservas" (cancelar, devolución pendiente) | P1 | L | BE-04, BE-08, FE-20 |
@@ -251,7 +252,7 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 
 ## 11. Orden sugerido
 
-1. **Ahora:** PM-09 (aprobar ADR 0003 y PLANES) · BE-17 · FE-20 · BE-15 · FE-07 · PM-01, PM-02.
+1. **Ahora:** PM-09 (aprobar ADR 0003 y PLANES) · BE-17 · FE-20 · BE-15 · ~~FE-07~~ (hecha) · PM-01, PM-02.
 2. **Etapa 1 · Reservas con transferencia:** D-07 resuelta → BE-01, BE-02 → BE-04 → BE-08 → FE-10, FE-19. En paralelo: FE-05, FE-06, FE-08, BE-13, BE-05, BE-06.
 3. **Etapa 2 · Suscripciones** (sin vender todavía): SUB-01 → SUB-02 → SUB-03, SUB-04, SUB-05 → FE-16, FE-17.
 4. **Etapa 3 · Contenido:** CNT-01 → CNT-02, CNT-03 → FE-18; PM-08 y CNT-04 → **se abre la venta de Plus**.

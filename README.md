@@ -3,7 +3,7 @@
 Plataforma de clases particulares **hecha por estudiantes, para estudiantes**. Un estudiante reserva una clase en el calendario de un profesor (estudiante avanzado o graduado), le paga la clase por transferencia directa y después lo puntúa. Con una suscripción mensual opcional (Plus o Pro) accede a material para estudiar, modelos de examen y consultas posclase.
 
 > **Estado del proyecto:** Fase 0 (fundaciones). Ver el [roadmap](#roadmap) y el [CHANGELOG](#changelog).
-> Última actualización: 2026-12-02
+> Última actualización: 2026-12-15
 
 ## Características previstas
 
@@ -140,6 +140,7 @@ Instalar en VS Code la extensión **REST Client** (`humao.rest-client`), abrir l
   - [x] Frontend: registro, login, logout y protección de rutas privadas
   - [x] Frontend: mockups navegables de las pantallas principales (`/mockups`)
   - [x] Frontend: catálogo de facultades y materias con buscador (`/explorar`) — FE-04
+  - [x] Frontend: asistente "Quiero ser profesor" con pantalla de estado (`/quiero-ser-profesor`) — FE-07
   - [ ] Frontend: búsqueda de profesores
   - [ ] Frontend: reserva con alias y monto, "Ya transferí" y panel del profesor para confirmar pagos
 - [ ] **Fase 2**: suscripciones (planes, cobro recurrente con Mercado Pago, beneficios), contenido inicial y apertura del plan Plus, clases grupales, reseñas y ranking
@@ -162,6 +163,7 @@ Ver [CONTRIBUTING.md](CONTRIBUTING.md). El trabajo pendiente, con prioridades y 
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-15 | FE-07 · Asistente "Quiero ser profesor": ruta privada `/quiero-ser-profesor` con 4 pasos (tipo de profesor, facultad, carrera, año de egreso y presentación; materias con buscador y precios en pesos validados con `isPriceInRange` y BR-04; subida, reemplazo y borrado de certificados según `missingDocuments`; revisión y envío) y pantalla de estado (en revisión, rechazada con motivo y opción de corregir, aprobada, suspendida). Los datos se guardan con `PUT /teacher-applications/me` al pasar a la documentación o con "Guardar borrador". Link "Dar clases" en el header y acceso desde `/mi-cuenta`. Hooks en `hooks/use-teacher-application.ts`. Sin cambios en la API ni en la base |
 | 2026-12-02 | **Nuevo modelo de pagos y monetización.** [ADR 0003](docs/adr/0003-pago-directo-y-suscripciones.md): las clases se pagan por transferencia directa al profesor (alias y monto visibles al reservar, aviso "Ya transferí" opcional y confirmación del profesor), sin comisión; suscripción mensual de alumnos con Mercado Pago Suscripciones; sin anuncios al lanzar. Nuevo [docs/PLANES.md](docs/PLANES.md) con los planes Gratis, Plus y Pro, sus beneficios, etapas y decisiones pendientes (D-09 a D-14). ADR 0002 pasa a *Reemplazada*. Reglas BR-01, BR-06, BR-11, BR-12, BR-13 y BR-14 reescritas y nuevas BR-19 a BR-23; endpoints, colas y riesgos actualizados en ARCHITECTURE. Cambios de base planificados en DATABASE. Backlog reorganizado: BE-07 cerrado, BE-04, BE-08 y FE-10 reescritas, nuevas BE-17, FE-16 a FE-20, SUB-01 a SUB-07, CNT-01 a CNT-05, ADS-01, ADS-02, PM-07 a PM-09. Sin cambios en el código ni en la base todavía (BE-17) |
 | 2026-11-26 | BE-07 · Prueba de pagos contra el sandbox de Mercado Pago: el split 1:1 con Checkout Pro funciona con tarjeta (pago aprobado, comisión de la plataforma aplicada, firma del webhook válida). [ADR 0002](docs/adr/0002-pagos-mercado-pago.md) actualizado con los resultados (§9.4), los pasos de preparación que funcionaron (§9.2: aplicación creada desde una cuenta de prueba Marketplace con API de Preferences, dominio fijo de ngrok porque Mercado Pago no acepta `localhost`) y los problemas encontrados (§9.5). El CLI del spike imprime `init_point` en vez del link de sandbox y avisa si la preferencia sale con `marketplace: NONE`. Sin cambios en la API ni en la base |
 | 2026-11-26 | FE-04 · Catálogo de facultades y materias: página pública `/explorar` con lista de facultades, buscador de materias que ignora mayúsculas y tildes, estados de carga/error/sin resultados, URL compartible (`?facultad=<id o slug>&q=`), hooks `useFaculties()` y `useCatalogSubjects()` en `hooks/use-catalog.ts` y link "Explorar" en el header (escritorio y celular). Sin cambios en la API ni en la base |
