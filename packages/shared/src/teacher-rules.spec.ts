@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { PRICE_RANGE_CENTS, isPriceInRange, missingDocuments } from './teacher-rules';
 
+describe('PRICE_RANGE_CENTS', () => {
+  it('individual: $12.500 a $25.000 por hora (D-01)', () => {
+    expect(PRICE_RANGE_CENTS.INDIVIDUAL).toEqual({ min: 1_250_000, max: 2_500_000 });
+    expect(isPriceInRange('INDIVIDUAL', 1_249_999)).toBe(false);
+    expect(isPriceInRange('INDIVIDUAL', 1_250_000)).toBe(true);
+  });
+
+  it('el máximo grupal por alumno no supera el individual (si no, BR-04 nunca se podría cumplir)', () => {
+    expect(PRICE_RANGE_CENTS.GROUP.max).toBeLessThanOrEqual(PRICE_RANGE_CENTS.INDIVIDUAL.max);
+    expect(PRICE_RANGE_CENTS.GROUP.min).toBeLessThan(PRICE_RANGE_CENTS.INDIVIDUAL.min);
+  });
+});
+
 describe('isPriceInRange', () => {
   describe.each(['INDIVIDUAL', 'GROUP'] as const)('clase %s', (classType) => {
     const { min, max } = PRICE_RANGE_CENTS[classType];

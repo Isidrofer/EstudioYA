@@ -61,7 +61,7 @@
 
 | ID | Decisión | Propuesta actual | Bloquea |
 |---|---|---|---|
-| D-01 | Rango de precios por hora definitivo | Provisorio hardcodeado (ver BR-03) | PM-01, BE-12 |
+| D-01 | Rango de precios por hora definitivo | **Individual resuelto: $12.500–$25.000.** Falta el grupal (provisorio $4.000–$15.000 por alumno) | PM-01, BE-12 |
 | D-02 | Reglas "por confirmar" de `ARCHITECTURE.md` §5: plazo para transferir (BR-06, 60 min), plazo del profesor para confirmar (BR-12, 24 h), cancelación y devolución (BR-13), chat y datos de contacto (BR-14), BR-09 | Las del documento y [ADR 0003 §3](adr/0003-pago-directo-y-suscripciones.md#3-flujo-de-reserva-y-pago-de-una-clase) | BE-04, BE-08, BE-10 |
 | D-03 | Videollamada | Link externo que pega el profesor | BE-01 |
 | D-07 | **Agenda del profesor:** grilla semanal que genera horarios de las próximas 4 semanas (propuesta) vs. cargar cada horario a mano | Grilla semanal | BE-01, BE-02, FE-09 |
@@ -243,7 +243,7 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 | OPS-05 | Dependabot o revisión periódica de dependencias; `npm audit` en el CI | P2 | S | OPS-01 |
 | OPS-07 | Formatear todo el repo con Prettier y agregar `format:check` al CI (en un PR aparte para no romper ramas) | P1 | S | OPS-01 |
 | OPS-06 | Tests end-to-end del flujo principal con Playwright (registro → reserva → pago informado → confirmación) | P2 | L | FE-10, FE-19 |
-| PM-01 | Definir el rango de precios definitivo (D-01) | P0 | S | — |
+| PM-01 | Definir el rango de precios definitivo (D-01). Individual hecho ($12.500–$25.000, aplicado en `PRICE_RANGE_CENTS`); falta el grupal | P0 | S | — |
 | PM-02 | Resolver las reglas "por confirmar" (D-02) | P0 | S | — |
 | PM-03 | Consultar contador (facturación de suscripciones; facturación de las clases por los profesores) y abogado (términos de la suscripción, botones de baja y de arrepentimiento, disputas de pago, licencia del contenido, grabaciones, privacidad). Preguntas en ADR 0003 §7 | P1 | M | — |
 | PM-04 | Cargar el catálogo **real** de facultades y materias de la universidad (reemplaza los datos de ejemplo del seed) | P1 | S | — |

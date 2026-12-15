@@ -41,7 +41,7 @@
 | **Prueba gratis** (propuesta, ⛔ D-13) | 7 días de Plus para alumnos que reservaron al menos una clase. Mercado Pago permite configurar una prueba gratuita en el plan (`free_trial`, a validar en SUB-01). | A decidir |
 
 **Precios (⛔ D-09, se validan en PM-07).** Hipótesis de partida, a confirmar con una encuesta a alumnos de la beta:
-- **Plus:** menos que media hora de clase individual al precio mínimo del rango (hoy $8.000 por hora, provisorio).
+- **Plus:** menos que media hora de clase individual al precio mínimo del rango ($12.500 por hora, D-01).
 - **Pro:** menos que una hora de clase individual al precio mínimo del rango.
 - El precio se guarda en la base (tabla de planes, SUB-02) para poder ajustarlo sin desplegar código. **Un cambio de precio no afecta las suscripciones vigentes hasta su renovación** (a validar cómo lo maneja Mercado Pago, SUB-01).
 
