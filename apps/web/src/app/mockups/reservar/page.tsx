@@ -165,7 +165,7 @@ export default function ReservarMockupPage() {
           &quot;Copiar monto&quot; copia el número sin puntos ni signo (<code>{plainPesos(amount)}</code>) para pegarlo directo en la app del banco.
         </DesignNote>
         <DesignNote>esta pantalla nunca muestra anuncios, tampoco en el plan Gratis (BR-23).</DesignNote>
-        <DesignNote>el link de la videollamada lo pega el profesor (D-03, propuesta) y se muestra en &quot;Mis reservas&quot; cuando la reserva queda confirmada.</DesignNote>
+        <DesignNote>el link de la videollamada lo pega el profesor (D-03, decidido) y se muestra en &quot;Mis reservas&quot; cuando la reserva queda confirmada.</DesignNote>
       </div>
     </div>
   );

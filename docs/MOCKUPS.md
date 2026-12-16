@@ -1,7 +1,7 @@
 # Mockups de las pantallas principales (FE-14, FE-20)
 
 > Propuesta de diseño para **acordar en equipo** antes de programar cada pantalla.
-> Última actualización: 2026-12-15 · Relacionado: [BACKLOG](BACKLOG.md) · [ARCHITECTURE §6 "Cliente web"](ARCHITECTURE.md#cliente-web).
+> Última actualización: 2026-12-16 · Relacionado: [BACKLOG](BACKLOG.md) · [ARCHITECTURE §6 "Cliente web"](ARCHITECTURE.md#cliente-web).
 
 ## Cómo verlos
 
@@ -27,13 +27,13 @@ npm run dev:web     # y abrir http://localhost:3000/mockups
 | `/mockups/reservar` *(FE-20)* | Reservar y transferir: resumen, monto exacto, alias y titular del profesor con "Copiar", plazo para transferir (10 min), pasos, "Ya transferí" con comprobante opcional (PDF/JPG/PNG, 5 MB), aviso de que el profesor confirma, política de cancelación y vista del estado "Pago informado" | FE-10 | Alumno | Plazos de BR-06 y BR-12 y devoluciones de BR-13 (confirmados, D-02) |
 | `/mockups/mis-reservas` *(FE-20)* | Mis reservas: próximas (falta transferir, pago informado, confirmada) y pasadas (completada, rechazada con motivo, cancelada, vencida), "Devolución pendiente"/"Devolución hecha", entrar a la clase, cancelar, reclamar a soporte y reseña post-clase | FE-10, FE-12 | Alumno (y profesor con `role=teacher`) | Confirmación de cancelación con aviso de devolución (la hace el profesor, BR-13) |
 | `/mockups/quiero-ser-profesor` | (Implementada en `/quiero-ser-profesor`, FE-07.) Asistente en 4 pasos (datos, materias y precios validados con `isPriceInRange`, documentación con `missingDocuments`, revisión) y pantalla de estado (en revisión / rechazada / aprobada) | FE-07 | Alumno → profesor | ¿Se guarda el borrador al cambiar de paso o con un botón? |
-| `/mockups/agenda` | Grilla semanal de disponibilidad + opciones (materias, tipo de clase, cupos, link de videollamada) | FE-09 | Profesor | **⛔ D-07** (grilla semanal vs. carga manual) y D-03 (videollamada). Falta definir cómo bloquear días puntuales |
+| `/mockups/agenda` | Grilla semanal de disponibilidad + opciones (materias, tipo de clase, cupos, link de videollamada) | FE-09 | Profesor | Grilla semanal (D-07) y link externo de videollamada (D-03), ya decididos. Falta definir cómo bloquear días puntuales |
 | `/mockups/chat` | Conversaciones, mensajes, mensaje bloqueado por insultos y botón de reportar | FE-11 | Alumno y profesor | — (BR-14 confirmada, D-02) |
 | `/mockups/admin` | Solicitudes de profesor: pestañas por estado, tabla, detalle con documentos, aprobar y rechazar con motivo | FE-08 | Admin | Más adelante suma soporte, FAQ, mensajes reportados, reservas en disputa y suscripciones |
 | `/mockups/cobros` *(FE-20)* | Panel de cobros del profesor: alias y titular, reservas por confirmar con y sin aviso del alumno (confirmar, rechazar con motivo, ver comprobante), devoluciones pendientes con "Marcar devolución hecha" | FE-19 | Profesor | **¿A qué cuenta devuelve el profesor?** (la base no guarda el alias del alumno, BR-13). ¿Es una pantalla aparte o una pestaña de la agenda? |
-| `/mockups/planes` *(FE-20)* | Comparación Gratis / Plus / Pro ([PLANES §2](PLANES.md#2-los-tres-planes)) con precios **de ejemplo**, botón "Suscribirme" y preguntas frecuentes | FE-16 | Alumno (público) | Precios ⛔ D-09; beneficios ⛔ D-10; Pase Examen y prueba gratis ⛔ D-13 |
+| `/mockups/planes` *(FE-20)* | Comparación Gratis / Plus / Pro ([PLANES §2](PLANES.md#2-los-tres-planes)) con los precios decididos (Plus $15.000 y Pro $30.000 por mes, D-09), botón "Suscribirme" y preguntas frecuentes | FE-16 | Alumno (público) | Beneficios en pausa (D-10). Pase Examen y prueba gratis aprobados si SUB-01 confirma que son viables (D-13) |
 | `/mockups/mi-plan` *(FE-20)* | Plan actual (Plus de ejemplo), próxima renovación, cambiar a Pro, dar de baja con confirmación e historial de cobros | FE-17 | Alumno | Texto de la baja según el abogado (PM-03); aviso de cobro fallido (`PAST_DUE`) |
-| `/mockups/biblioteca` *(FE-20)* | Material por materia (apuntes, resúmenes, guías, modelos de examen y soluciones) con vista previa, candado con el plan más barato que lo incluye (por clave de beneficio), insignia "Autor" y "Reportar". Simula un alumno con plan Gratis | FE-18 | Alumno | Origen del contenido ⛔ D-11. ¿Vista previa de las soluciones? |
+| `/mockups/biblioteca` *(FE-20)* | Material por materia (apuntes, resúmenes, guías, modelos de examen y soluciones) con vista previa, candado con el plan más barato que lo incluye (por clave de beneficio), insignia "Autor" y "Reportar". Simula un alumno con plan Gratis | FE-18 | Alumno | Origen del contenido decidido (D-11): equipo + profesores con revisión del admin. ¿Vista previa de las soluciones? |
 
 ## Criterios de diseño comunes
 
