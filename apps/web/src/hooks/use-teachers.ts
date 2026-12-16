@@ -7,7 +7,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type {
   ClassType,
-  ModalityFilter,
   TeacherProfileDto,
   TeacherSearchResponse,
   TeacherSort,
@@ -20,7 +19,6 @@ export interface TeacherSearchParams {
   facultyId?: string;
   subjectId?: string;
   classType?: ClassType;
-  modality?: ModalityFilter;
   minPrice?: number;
   maxPrice?: number;
   sort?: TeacherSort;

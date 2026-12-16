@@ -1,0 +1,99 @@
+# Agenda semanal del profesor (BE-01). Extensión "REST Client" de VS Code.
+#
+# ANTES: tener un profesor APROBADO con materias y precios (ver profesores-y-admin.http y
+# perfil-profesor.http). Iniciá sesión con ese usuario (paso 1). Todo usa la cookie de la sesión.
+# Las horas son de Argentina, "HH:MM" en punto o y media; weekday: 1 = lunes … 7 = domingo.
+# Todas las clases son virtuales (BR-24): el link de videollamada es obligatorio.
+# Esto guarda la "semana tipo". Los horarios reservables de las próximas 4 semanas los genera BE-02.
+
+@baseUrl = http://localhost:4000/api/v1
+# REEMPLAZAR por el id de una materia que dictes (GET /teachers/me → subjects)
+@materia = REEMPLAZAR-ID-MATERIA
+
+### 1. Login del profesor
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "email": "profe@ejemplo.com", "password": "una-clave-larga-123" }
+
+### 2. Ver mi agenda
+GET {{baseUrl}}/teachers/me/weekly-availability
+
+### 3. Agregar un bloque: lunes de 18 a 20, clases individuales de 1 hora (2 clases)
+# @name bloque
+POST {{baseUrl}}/teachers/me/weekly-availability
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{
+  "weekday": 1,
+  "startTime": "18:00",
+  "endTime": "20:00",
+  "subjectId": "{{materia}}",
+  "classType": "INDIVIDUAL",
+  "classDurationMinutes": 60,
+  "meetingUrl": "https://meet.google.com/abc-defg-hij"
+}
+
+### 3b. Un bloque que se pisa con el anterior → 409
+POST {{baseUrl}}/teachers/me/weekly-availability
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{
+  "weekday": 1,
+  "startTime": "19:00",
+  "endTime": "21:00",
+  "subjectId": "{{materia}}",
+  "classType": "INDIVIDUAL",
+  "meetingUrl": "https://meet.google.com/abc-defg-hij"
+}
+
+### 4. Cambiar el bloque del paso 3: miércoles de 18 a 21, grupal de 2 a 5 alumnos, clases de 90 min
+# Necesita precio grupal cargado para la materia (si no: 400).
+PUT {{baseUrl}}/teachers/me/weekly-availability/{{bloque.response.body.id}}
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{
+  "weekday": 3,
+  "startTime": "18:00",
+  "endTime": "21:00",
+  "subjectId": "{{materia}}",
+  "classType": "GROUP",
+  "classDurationMinutes": 90,
+  "minStudents": 2,
+  "maxStudents": 5,
+  "meetingUrl": "https://meet.google.com/abc-defg-hij"
+}
+
+### 5. Guardar la agenda completa (reemplaza todos los bloques). { "blocks": [] } la vacía.
+PUT {{baseUrl}}/teachers/me/weekly-availability
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{
+  "blocks": [
+    {
+      "weekday": 5,
+      "startTime": "09:00",
+      "endTime": "12:00",
+      "subjectId": "{{materia}}",
+      "classType": "INDIVIDUAL",
+      "meetingUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    {
+      "weekday": 6,
+      "startTime": "10:00",
+      "endTime": "12:00",
+      "subjectId": "{{materia}}",
+      "classType": "INDIVIDUAL",
+      "meetingUrl": "https://zoom.us/j/1234567890"
+    }
+  ]
+}
+
+### 6. Borrar un bloque (copiá un id del paso 2 o 5)
+DELETE {{baseUrl}}/teachers/me/weekly-availability/REEMPLAZAR-ID-BLOQUE
+X-Requested-With: estudioya

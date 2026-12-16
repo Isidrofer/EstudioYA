@@ -3,16 +3,14 @@
 import { useId } from "react";
 import {
   CLASS_TYPES,
-  MODALITY_FILTERS,
   type ClassType,
   type FacultyDto,
-  type ModalityFilter,
   type SubjectDto,
 } from "@estudioya/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CLASS_TYPE_LABEL, MODALITY_FILTER_LABEL } from "@/components/teachers/labels";
+import { CLASS_TYPE_LABEL } from "@/components/teachers/labels";
 import { cn } from "@/lib/utils";
 import type { SearchState } from "./search-state";
 
@@ -27,10 +25,8 @@ function Segmented<T extends string>({
   labels,
   value,
   onChange,
-  hint,
 }: {
   legend: string;
-  hint?: string;
   name: string;
   options: readonly T[];
   labels: Record<T, string>;
@@ -63,7 +59,6 @@ function Segmented<T extends string>({
           </label>
         ))}
       </div>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </fieldset>
   );
 }
@@ -85,7 +80,6 @@ export interface FiltersPanelProps {
   onFacultyChange: (facultyId: string | undefined) => void;
   onSubjectChange: (subjectId: string | undefined) => void;
   onClassTypeChange: (classType: ClassType | undefined) => void;
-  onModalityChange: (modality: ModalityFilter | undefined) => void;
   onPriceChange: (price: PriceDraft) => void;
   onClear: () => void;
 }
@@ -154,16 +148,6 @@ export function FiltersPanel(props: FiltersPanelProps) {
         labels={CLASS_TYPE_LABEL}
         value={state.classType}
         onChange={props.onClassTypeChange}
-      />
-
-      <Segmented
-        legend="Modalidad"
-        name={`${id}-modality`}
-        options={MODALITY_FILTERS}
-        labels={MODALITY_FILTER_LABEL}
-        value={state.modality}
-        onChange={props.onModalityChange}
-        hint="Según los horarios que publicó cada profe."
       />
 
       <fieldset className="space-y-1.5">

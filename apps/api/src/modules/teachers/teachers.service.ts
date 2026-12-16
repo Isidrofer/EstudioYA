@@ -1,13 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import {
-  MODALITIES,
-  type Modality,
-  type TeacherCardDto,
-  type TeacherProfileDto,
-  type TeacherSearchInput,
-  type TeacherSearchResponse,
-  type TeacherSubjectOfferDto,
+import type {
+  TeacherCardDto,
+  TeacherProfileDto,
+  TeacherSearchInput,
+  TeacherSearchResponse,
+  TeacherSubjectOfferDto,
 } from '@estudioya/shared';
 import { notFound } from '../../common/api-problem';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -18,47 +16,31 @@ const BIO_SUMMARY_LENGTH = 160;
 /** Palabras de `q` que se tienen en cuenta: más que esto no mejora la búsqueda y encarece la consulta. */
 const MAX_QUERY_WORDS = 5;
 
-/** Horarios que cuentan para la modalidad: abiertos y que todavía no empezaron. */
-const upcomingOpenSlot = (now: Date): Prisma.AvailabilitySlotWhereInput => ({
-  status: 'OPEN',
-  startsAt: { gt: now },
-});
-
-/** Datos públicos del profesor. Es una función porque los horarios "a futuro" dependen de `now`. */
-const publicSelect = (now: Date) =>
-  ({
-    id: true,
-    type: true,
-    bio: true,
-    avatarKey: true,
-    careerName: true,
-    graduationYear: true,
-    ratingAvg: true,
-    ratingCount: true,
-    minutesTaught: true,
-    cancellationRate: true,
-    user: { select: { firstName: true, lastName: true } },
-    faculty: { select: { id: true, name: true } },
-    subjects: {
-      select: {
-        subjectId: true,
-        individualPriceCents: true,
-        groupPriceCents: true,
-        subject: { select: { name: true, facultyId: true } },
-      },
-      orderBy: { subject: { name: 'asc' } },
+const publicSelect = {
+  id: true,
+  type: true,
+  bio: true,
+  avatarKey: true,
+  careerName: true,
+  graduationYear: true,
+  ratingAvg: true,
+  ratingCount: true,
+  minutesTaught: true,
+  cancellationRate: true,
+  user: { select: { firstName: true, lastName: true } },
+  faculty: { select: { id: true, name: true } },
+  subjects: {
+    select: {
+      subjectId: true,
+      individualPriceCents: true,
+      groupPriceCents: true,
+      subject: { select: { name: true, facultyId: true } },
     },
-    // Solo la modalidad, sin repetir: nunca se exponen link, lugar ni fechas de los horarios.
-    slots: {
-      where: upcomingOpenSlot(now),
-      select: { modality: true },
-      distinct: ['modality'],
-    },
-  }) satisfies Prisma.TeacherProfileSelect;
+    orderBy: { subject: { name: 'asc' } },
+  },
+} satisfies Prisma.TeacherProfileSelect;
 
-type PublicTeacher = Prisma.TeacherProfileGetPayload<{
-  select: ReturnType<typeof publicSelect>;
-}>;
+type PublicTeacher = Prisma.TeacherProfileGetPayload<{ select: typeof publicSelect }>;
 
 /** Solo profesores aprobados y con cuenta activa (BR-11). */
 const visibleTeacher: Prisma.TeacherProfileWhereInput = {
@@ -74,13 +56,11 @@ export class TeachersService {
   ) {}
 
   async search(query: TeacherSearchInput): Promise<TeacherSearchResponse> {
-    const now = new Date();
     const offerFilter = this.buildOfferFilter(query);
     // Cada condición va en su propio elemento del AND para no pisar claves (`user`, `subjects`).
     const conditions: Prisma.TeacherProfileWhereInput[] = [
       ...(offerFilter ? [{ subjects: { some: offerFilter } }] : []),
       ...this.buildTextFilter(query.q),
-      ...this.buildModalityFilter(query, now),
     ];
     const where: Prisma.TeacherProfileWhereInput = {
       ...visibleTeacher,
@@ -165,7 +145,7 @@ export class TeachersService {
     const rows = pageIds.length
       ? await this.prisma.teacherProfile.findMany({
           where: { id: { in: pageIds } },
-          select: publicSelect(now),
+          select: publicSelect,
         })
       : [];
     const byId = new Map(rows.map((r) => [r.id, r]));
@@ -188,7 +168,7 @@ export class TeachersService {
   async getProfile(teacherId: string): Promise<TeacherProfileDto> {
     const row = await this.prisma.teacherProfile.findFirst({
       where: { id: teacherId, ...visibleTeacher },
-      select: publicSelect(new Date()),
+      select: publicSelect,
     });
     // Un profesor no aprobado se trata igual que uno inexistente: no filtra su existencia.
     if (!row) throw notFound('El profesor no existe.');
@@ -254,26 +234,6 @@ export class TeachersService {
     });
   }
 
-  /**
-   * La modalidad vive en los horarios (ARCHITECTURE §7): el profesor tiene que tener un horario
-   * abierto a futuro con esa modalidad y, si se filtró, de la misma materia, facultad y tipo de clase.
-   */
-  private buildModalityFilter(
-    query: TeacherSearchInput,
-    now: Date,
-  ): Prisma.TeacherProfileWhereInput[] {
-    const { modality, subjectId, facultyId, classType } = query;
-    if (!modality) return [];
-    const slot: Prisma.AvailabilitySlotWhereInput = {
-      ...upcomingOpenSlot(now),
-      ...(subjectId ? { subjectId } : {}),
-      ...(facultyId ? { subject: { facultyId } } : {}),
-      ...(classType ? { classType } : {}),
-    };
-    const wanted: Modality[] = modality === 'BOTH' ? [...MODALITIES] : [modality];
-    return wanted.map((m) => ({ slots: { some: { ...slot, modality: m } } }));
-  }
-
   private toCard(row: PublicTeacher): TeacherCardDto {
     const subjects: TeacherSubjectOfferDto[] = row.subjects.map((s) => ({
       subjectId: s.subjectId,
@@ -297,8 +257,6 @@ export class TeachersService {
       ratingAvg: Number(row.ratingAvg),
       ratingCount: row.ratingCount,
       subjects,
-      // Orden fijo (ONLINE, IN_PERSON) para que la tarjeta no cambie de una carga a otra.
-      modalities: MODALITIES.filter((m) => row.slots.some((s) => s.modality === m)),
     };
   }
 }

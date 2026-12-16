@@ -17,9 +17,9 @@ export default function AgendaMockupPage() {
         description="Marcá tus horas libres de una semana tipo. Con eso armamos tus horarios de las próximas 4 semanas."
       />
 
-      <div className="mb-6 rounded-lg border border-yellow-300 bg-yellow-50 px-4 py-3 text-sm text-yellow-900">
-        ⛔ Esta pantalla depende de la decisión <strong>D-07</strong> (grilla semanal vs. cargar cada horario a mano). El
-        mockup muestra la propuesta actual: grilla semanal.
+      <div className="mb-6 rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-900">
+        Decidido (<strong>D-07</strong>): la agenda se arma con una grilla semanal que genera los horarios de las próximas 4
+        semanas.
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
@@ -70,7 +70,7 @@ export default function AgendaMockupPage() {
             &quot;Mín./Máx. alumnos&quot; solo aparece para clases grupales (BR-05). Las horas que ya tienen reservas no se
             pueden desmarcar.
           </DesignNote>
-          <DesignNote>el link de videollamada responde a D-03 (propuesta: link externo que pega el profesor).</DesignNote>
+          <DesignNote>videollamada (D-03, decidido): por ahora, link externo que pega el profesor (Meet, Zoom, Jitsi, etc.).</DesignNote>
           <DesignNote>
             falta definir: bloquear días puntuales (feriados, exámenes) sin tocar la semana tipo.
           </DesignNote>

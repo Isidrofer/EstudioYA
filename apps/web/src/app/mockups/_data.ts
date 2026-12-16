@@ -34,7 +34,6 @@ export const TEACHERS: TeacherCardDto[] = [
     careerName: "Ingeniería Civil",
     ratingAvg: 4.9,
     ratingCount: 38,
-    modalities: ["ONLINE", "IN_PERSON"],
     subjects: [
       { subjectId: "s1", subjectName: "Análisis Matemático I", facultyId: "f1", individualPriceCents: 1_500_000, groupPriceCents: 900_000 },
       { subjectId: "s2", subjectName: "Física I", facultyId: "f1", individualPriceCents: 1_600_000, groupPriceCents: null },
@@ -52,7 +51,6 @@ export const TEACHERS: TeacherCardDto[] = [
     careerName: "Ingeniería en Sistemas",
     ratingAvg: 4.6,
     ratingCount: 12,
-    modalities: ["ONLINE"],
     subjects: [
       { subjectId: "s3", subjectName: "Álgebra y Geometría Analítica", facultyId: "f1", individualPriceCents: 1_300_000, groupPriceCents: 850_000 },
     ],
@@ -68,7 +66,6 @@ export const TEACHERS: TeacherCardDto[] = [
     careerName: "Contador Público",
     ratingAvg: 0,
     ratingCount: 0,
-    modalities: ["IN_PERSON"],
     subjects: [
       { subjectId: "s4", subjectName: "Contabilidad Básica", facultyId: "f2", individualPriceCents: 1_400_000, groupPriceCents: 900_000 },
       { subjectId: "s5", subjectName: "Microeconomía", facultyId: "f2", individualPriceCents: null, groupPriceCents: 1_000_000 },
@@ -175,8 +172,8 @@ export type FeatureKey =
 export type PlanCode = "FREE" | "PLUS" | "PRO";
 
 /**
- * Planes de PLANES §2. Precios de EJEMPLO (⛔ D-09): siguen la hipótesis de PLANES §3
- * (Plus < media hora y Pro < una hora de clase individual al precio mínimo).
+ * Planes de PLANES §2. Precios decididos en D-09: Plus $15.000 y Pro $30.000 por mes.
+ * Los beneficios de cada plan siguen en revisión (D-10, en pausa).
  */
 export const PLANS: {
   code: PlanCode;
@@ -205,7 +202,7 @@ export const PLANS: {
     code: "PLUS",
     name: "Plus",
     tagline: "Para estudiar solo con buen material",
-    priceCents: 350_000,
+    priceCents: 1_500_000,
     features: ["content.preview", "content.full", "exams.statements", "ads.hidden"],
     highlights: [
       { text: "Todo lo del plan Gratis", included: true },
@@ -219,7 +216,7 @@ export const PLANS: {
     code: "PRO",
     name: "Pro",
     tagline: "Para preparar un parcial o un final",
-    priceCents: 700_000,
+    priceCents: 3_000_000,
     features: ["content.preview", "content.full", "exams.statements", "exams.solutions", "chat.post_class", "recordings.view", "ads.hidden"],
     highlights: [
       { text: "Todo lo del plan Plus", included: true },
@@ -236,11 +233,11 @@ export const MY_SUBSCRIPTION = {
   status: "ACTIVE" as "PENDING" | "ACTIVE" | "PAST_DUE" | "CANCELLED" | "EXPIRED",
   currentPeriodEnd: "2026-12-24T03:00:00.000Z",
   cancelAtPeriodEnd: false,
-  priceCents: 350_000,
+  priceCents: 1_500_000,
   payments: [
-    { id: "sp3", paidAt: "2026-11-24T14:02:00.000Z", amountCents: 350_000, status: "APPROVED" as const },
-    { id: "sp2", paidAt: "2026-10-24T14:00:00.000Z", amountCents: 350_000, status: "APPROVED" as const },
-    { id: "sp1", paidAt: "2026-09-24T14:05:00.000Z", amountCents: 350_000, status: "REJECTED" as const },
+    { id: "sp3", paidAt: "2026-11-24T14:02:00.000Z", amountCents: 1_500_000, status: "APPROVED" as const },
+    { id: "sp2", paidAt: "2026-10-24T14:00:00.000Z", amountCents: 1_500_000, status: "APPROVED" as const },
+    { id: "sp1", paidAt: "2026-09-24T14:05:00.000Z", amountCents: 1_500_000, status: "REJECTED" as const },
   ],
 };
 

@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   CLASS_TYPE_LABEL,
-  MODALITY_FILTER_LABEL,
   TEACHER_SORT_LABEL,
 } from "@/components/teachers/labels";
 import { TeacherCard } from "@/components/teachers/teacher-card";
@@ -172,7 +171,6 @@ export default function TeacherSearch() {
       facultyId: undefined,
       subjectId: undefined,
       classType: undefined,
-      modality: undefined,
       minPrice: undefined,
       maxPrice: undefined,
     });
@@ -213,15 +211,6 @@ export default function TeacherSearch() {
       label: `Clase ${CLASS_TYPE_LABEL[state.classType].toLowerCase()}`,
       onRemove: () => update({ classType: undefined }),
     });
-  if (state.modality)
-    chips.push({
-      key: "modality",
-      label:
-        state.modality === "BOTH"
-          ? "Virtual y presencial"
-          : MODALITY_FILTER_LABEL[state.modality],
-      onRemove: () => update({ modality: undefined }),
-    });
   if (state.minPrice !== undefined || state.maxPrice !== undefined) {
     const min = state.minPrice !== undefined ? formatArs(state.minPrice * 100) : null;
     const max = state.maxPrice !== undefined ? formatArs(state.maxPrice * 100) : null;
@@ -245,7 +234,6 @@ export default function TeacherSearch() {
       onFacultyChange={handleFacultyChange}
       onSubjectChange={(subjectId) => update({ subjectId })}
       onClassTypeChange={(classType) => update({ classType })}
-      onModalityChange={(modality) => update({ modality })}
       onPriceChange={price.change}
       onClear={clearAll}
     />
@@ -421,9 +409,7 @@ export default function TeacherSearch() {
                   : "Todavía no hay profesores disponibles."}
               </p>
               <p className="text-sm text-muted-foreground">
-                {state.modality
-                  ? "La modalidad sale de los horarios que publicó cada profe: probá con “Todas”."
-                  : hasCriteria
+                {hasCriteria
                     ? "Probá con menos filtros o con otra materia."
                     : "Estamos sumando profes: volvé a pasar pronto."}
               </p>

@@ -29,7 +29,3 @@ export type Role = (typeof ROLES)[number];
 
 export const CLASS_TYPES = ['INDIVIDUAL', 'GROUP'] as const;
 export type ClassType = (typeof CLASS_TYPES)[number];
-
-/** Modalidad de un horario (`availability_slots.modality`): virtual u online, o presencial. */
-export const MODALITIES = ['ONLINE', 'IN_PERSON'] as const;
-export type Modality = (typeof MODALITIES)[number];

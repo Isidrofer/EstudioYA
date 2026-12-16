@@ -10,7 +10,7 @@ const SUBJECT_ID = '22222222-2222-4222-8222-222222222222';
 const FACULTY_ID = '33333333-3333-4333-8333-333333333333';
 
 /** Fila tal como la devuelve el segundo `findMany` (datos públicos de la página). */
-const publicRow = (slots: { modality: 'ONLINE' | 'IN_PERSON' }[]) => ({
+const publicRow = () => ({
   id: TEACHER_ID,
   type: 'ADVANCED_STUDENT',
   bio: 'Doy clases de análisis matemático desde hace dos años.',
@@ -31,13 +31,11 @@ const publicRow = (slots: { modality: 'ONLINE' | 'IN_PERSON' }[]) => ({
       subject: { name: 'Análisis Matemático I', facultyId: FACULTY_ID },
     },
   ],
-  slots,
 });
 
 /** Prisma falso: guarda los argumentos de cada `findMany` y devuelve un solo profesor. */
 class FakePrisma {
   calls: Prisma.TeacherProfileFindManyArgs[] = [];
-  slots: { modality: 'ONLINE' | 'IN_PERSON' }[] = [];
 
   teacherProfile = {
     findMany: async (args: Prisma.TeacherProfileFindManyArgs) => {
@@ -55,7 +53,7 @@ class FakePrisma {
           },
         ];
       }
-      return [publicRow(this.slots)];
+      return [publicRow()];
     },
   };
 }
@@ -78,7 +76,7 @@ describe('TeachersService.search', () => {
   });
 
   it('siempre filtra por profesores aprobados con cuenta activa (BR-11)', async () => {
-    await search({ q: 'ana', modality: 'ONLINE' });
+    await search({ q: 'ana', subjectId: SUBJECT_ID });
     expect(where()).toMatchObject({ status: 'APPROVED', user: { status: 'ACTIVE' } });
   });
 
@@ -126,50 +124,20 @@ describe('TeachersService.search', () => {
     expect(conditions()).toHaveLength(5);
   });
 
-  it('modalidad: exige un horario abierto a futuro de la misma materia y tipo de clase', async () => {
-    await search({ modality: 'IN_PERSON', subjectId: SUBJECT_ID, classType: 'GROUP' });
-    const slotCondition = conditions().find((c) => c.slots);
-    expect(slotCondition).toMatchObject({
-      slots: {
-        some: {
-          status: 'OPEN',
-          modality: 'IN_PERSON',
-          subjectId: SUBJECT_ID,
-          classType: 'GROUP',
-          startsAt: { gt: expect.any(Date) },
-        },
-      },
-    });
-  });
-
-  it('modalidad BOTH: exige horarios de las dos modalidades', async () => {
-    await search({ modality: 'BOTH', facultyId: FACULTY_ID });
-    const modalities = conditions()
-      .filter((c) => c.slots)
-      .map((c) => (c.slots as { some: Prisma.AvailabilitySlotWhereInput }).some);
-    expect(modalities).toHaveLength(2);
-    expect(modalities.map((s) => s.modality)).toEqual(['ONLINE', 'IN_PERSON']);
-    expect(
-      modalities.every((s) => (s.subject as { facultyId: string }).facultyId === FACULTY_ID),
-    ).toBe(true);
-  });
-
-  it('combina texto, materia y modalidad en la misma consulta', async () => {
-    await search({ q: 'garcía', subjectId: SUBJECT_ID, modality: 'ONLINE', maxPrice: '2000000' });
+  it('combina texto, materia y precio en la misma consulta', async () => {
+    await search({ q: 'garcía', subjectId: SUBJECT_ID, maxPrice: '2000000' });
     const keys = conditions().map((c) => Object.keys(c)[0]);
-    expect(keys).toEqual(['subjects', 'OR', 'slots']);
+    expect(keys).toEqual(['subjects', 'OR']);
   });
 
-  it('la tarjeta trae las modalidades en orden fijo y sin datos del horario', async () => {
-    prisma.slots = [{ modality: 'IN_PERSON' }, { modality: 'ONLINE' }];
+  it('devuelve la tarjeta con los datos públicos del profesor', async () => {
     const result = await search({});
-    expect(result.data[0]?.modalities).toEqual(['ONLINE', 'IN_PERSON']);
-    const select = prisma.calls[1]!.select as Prisma.TeacherProfileSelect;
-    expect(select.slots).toMatchObject({ select: { modality: true }, distinct: ['modality'] });
-  });
-
-  it('sin horarios publicados, la tarjeta no tiene modalidades', async () => {
-    const result = await search({});
-    expect(result.data[0]?.modalities).toEqual([]);
+    expect(result.data[0]).toMatchObject({
+      id: TEACHER_ID,
+      firstName: 'Ana',
+      faculty: { id: FACULTY_ID, name: 'Ingeniería' },
+      subjects: [{ subjectId: SUBJECT_ID, subjectName: 'Análisis Matemático I' }],
+    });
+    expect(result.meta).toEqual({ page: 1, pageSize: 20, total: 1, totalPages: 1 });
   });
 });

@@ -10,7 +10,7 @@ const HOURS = Array.from({ length: 15 }, (_, i) => 8 + i); // 8 a 22 h
 const INITIAL = new Set(["0-18", "0-19", "2-18", "2-19", "2-20", "4-10", "4-11", "5-10", "5-11", "5-12"]);
 
 /**
- * Grilla semanal (propuesta de D-07): el profesor marca las horas en las que da clases.
+ * Grilla semanal (decidida en D-07): el profesor marca las horas en las que da clases.
  * Al guardar, la API (BE-02) genera los horarios reservables de las próximas 4 semanas.
  */
 export default function WeeklyGrid() {

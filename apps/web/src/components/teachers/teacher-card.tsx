@@ -1,10 +1,10 @@
 import { formatArs, type TeacherCardDto, type TeacherSubjectOfferDto } from "@estudioya/shared";
-import { BuildingIcon, GraduationCapIcon, MonitorIcon, UsersIcon } from "lucide-react";
+import { BuildingIcon, GraduationCapIcon, MonitorIcon } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { MODALITY_LABEL, TEACHER_TYPE_LABEL } from "./labels";
+import { TEACHER_TYPE_LABEL } from "./labels";
 import { Rating } from "./rating";
 import { TeacherAvatar } from "./teacher-avatar";
 
@@ -78,6 +78,11 @@ export function TeacherCard({
               <span>{teacher.faculty.name}</span>
             </li>
           )}
+          <li className="flex items-center gap-1.5">
+            <MonitorIcon className="size-4 shrink-0" aria-hidden="true" />
+            {/* Todas las clases son por videollamada (BR-24). */}
+            <span>Clases virtuales</span>
+          </li>
         </ul>
 
         {teacher.bioSummary && (
@@ -101,22 +106,6 @@ export function TeacherCard({
           )}
         </ul>
 
-        {teacher.modalities.length > 0 && (
-          <ul className="mt-2 flex flex-wrap gap-2" aria-label="Modalidad">
-            {teacher.modalities.map((m) => (
-              <li key={m}>
-                <Badge tone="green">
-                  {m === "ONLINE" ? (
-                    <MonitorIcon className="size-3" aria-hidden="true" />
-                  ) : (
-                    <UsersIcon className="size-3" aria-hidden="true" />
-                  )}
-                  {MODALITY_LABEL[m]}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
 
       <div className="flex shrink-0 flex-row items-end justify-between gap-3 border-t border-border pt-4 sm:w-44 sm:flex-col sm:items-end sm:border-0 sm:pt-0">

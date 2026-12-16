@@ -5,19 +5,17 @@
  * perderla. Los nombres coinciden con `teacherSearchSchema` salvo los precios, que en la URL van
  * en PESOS (más legibles: `?maxPrice=15000`) y se convierten a centavos para la API.
  *
- *   /buscar?q=&facultyId=&subjectId=&classType=&modality=&minPrice=&maxPrice=&sort=&page=
+ *   /buscar?q=&facultyId=&subjectId=&classType=&minPrice=&maxPrice=&sort=&page=
  *
  * Lo que no es válido en la URL (un id con otro formato, un valor desconocido) se ignora en vez
  * de mandarlo a la API y mostrar un error.
  */
 import {
   CLASS_TYPES,
-  MODALITY_FILTERS,
   TEACHER_SEARCH_Q_MAX,
   TEACHER_SORTS,
   teacherSearchSchema,
   type ClassType,
-  type ModalityFilter,
   type TeacherSort,
 } from "@estudioya/shared";
 import type { TeacherSearchParams } from "@/hooks/use-teachers";
@@ -27,7 +25,6 @@ export interface SearchState {
   facultyId?: string;
   subjectId?: string;
   classType?: ClassType;
-  modality?: ModalityFilter;
   /** En pesos enteros. */
   minPrice?: number;
   /** En pesos enteros. */
@@ -62,7 +59,6 @@ export function parseSearchState(params: URLSearchParams): SearchState {
     facultyId: uuid(params.get("facultyId")),
     subjectId: uuid(params.get("subjectId")),
     classType: oneOf(CLASS_TYPES, params.get("classType")),
-    modality: oneOf(MODALITY_FILTERS, params.get("modality")),
     minPrice: parsePesos(params.get("minPrice")),
     maxPrice: parsePesos(params.get("maxPrice")),
     sort: oneOf(TEACHER_SORTS, params.get("sort")) ?? "recommended",
@@ -76,7 +72,6 @@ export function toQueryString(state: SearchState): string {
   if (state.facultyId) params.set("facultyId", state.facultyId);
   if (state.subjectId) params.set("subjectId", state.subjectId);
   if (state.classType) params.set("classType", state.classType);
-  if (state.modality) params.set("modality", state.modality);
   if (state.minPrice !== undefined) params.set("minPrice", String(state.minPrice));
   if (state.maxPrice !== undefined) params.set("maxPrice", String(state.maxPrice));
   if (state.sort !== "recommended") params.set("sort", state.sort);
@@ -99,7 +94,6 @@ export function toApiParams(state: SearchState): TeacherSearchParams {
     facultyId: state.facultyId,
     subjectId: state.subjectId,
     classType: state.classType,
-    modality: state.modality,
     minPrice: priceOk && state.minPrice !== undefined ? state.minPrice * 100 : undefined,
     maxPrice: priceOk && state.maxPrice !== undefined ? state.maxPrice * 100 : undefined,
     sort: state.sort,
@@ -118,7 +112,6 @@ export function countActiveFilters(state: SearchState): number {
     state.facultyId,
     state.subjectId,
     state.classType,
-    state.modality,
     state.minPrice !== undefined || state.maxPrice !== undefined ? true : undefined,
   ].filter(Boolean).length;
 }

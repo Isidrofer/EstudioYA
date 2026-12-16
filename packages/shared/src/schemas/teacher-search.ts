@@ -1,17 +1,9 @@
 import { z } from 'zod';
-import { CLASS_TYPES, MODALITIES, type Modality } from '../constants';
+import { CLASS_TYPES } from '../constants';
 import type { Paginated } from './catalog';
 
 export const TEACHER_SORTS = ['recommended', 'price_asc', 'price_desc', 'rating_desc'] as const;
 export type TeacherSort = (typeof TEACHER_SORTS)[number];
-
-/**
- * Filtro de modalidad de `GET /teachers`. La modalidad no es un dato del profesor sino de cada
- * horario (`availability_slots.modality`): se busca entre sus horarios abiertos a futuro.
- * `BOTH` = tiene horarios de las dos modalidades.
- */
-export const MODALITY_FILTERS = [...MODALITIES, 'BOTH'] as const;
-export type ModalityFilter = (typeof MODALITY_FILTERS)[number];
 
 /** Largo máximo del texto libre `q` de la búsqueda de profesores. */
 export const TEACHER_SEARCH_Q_MAX = 80;
@@ -32,7 +24,6 @@ export const teacherSearchSchema = z
     facultyId: z.string().uuid().optional(),
     subjectId: z.string().uuid().optional(),
     classType: z.enum(CLASS_TYPES).optional(),
-    modality: z.enum(MODALITY_FILTERS).optional(),
     minPrice: z.coerce.number().int().min(0).optional(),
     maxPrice: z.coerce.number().int().min(0).optional(),
     minRating: z.coerce.number().min(0).max(5).optional(),
@@ -69,11 +60,6 @@ export interface TeacherCardDto {
   ratingAvg: number;
   ratingCount: number;
   subjects: TeacherSubjectOfferDto[];
-  /**
-   * Modalidades de sus horarios abiertos a futuro (sin repetir, `ONLINE` primero).
-   * Vacío si todavía no publicó horarios.
-   */
-  modalities: Modality[];
 }
 
 export interface TeacherProfileDto extends Omit<TeacherCardDto, 'bioSummary'> {

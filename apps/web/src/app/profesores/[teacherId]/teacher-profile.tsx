@@ -6,12 +6,17 @@
  * Nunca muestra alias ni datos de cobro (BR-20): la API tampoco los manda en este DTO.
  */
 import { formatArs } from "@estudioya/shared";
-import { ArrowLeftIcon, BuildingIcon, ClockIcon, GraduationCapIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  BuildingIcon,
+  ClockIcon,
+  GraduationCapIcon,
+  MonitorIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { MODALITY_LABEL, TEACHER_TYPE_LABEL } from "@/components/teachers/labels";
+import { TEACHER_TYPE_LABEL } from "@/components/teachers/labels";
 import { Rating } from "@/components/teachers/rating";
 import { TeacherAvatar } from "@/components/teachers/teacher-avatar";
 import { useFaculties } from "@/hooks/use-catalog";
@@ -131,16 +136,11 @@ export default function TeacherProfile({ teacherId }: { teacherId: string }) {
                 {hoursTaught} {hoursTaught === 1 ? "hora dictada" : "horas dictadas"} en EstudioYA
               </li>
             )}
+            <li className="flex items-center gap-1.5">
+              <MonitorIcon className="size-4 shrink-0" aria-hidden="true" />
+              Clases virtuales por videollamada
+            </li>
           </ul>
-          {t.modalities.length > 0 && (
-            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Modalidad">
-              {t.modalities.map((m) => (
-                <li key={m}>
-                  <Badge tone="green">{MODALITY_LABEL[m]}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       </section>
 

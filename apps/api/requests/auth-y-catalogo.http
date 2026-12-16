@@ -69,8 +69,5 @@ X-Requested-With: estudioya
 ### Búsqueda de profesores (FE-05). Precios en CENTAVOS. Todos los filtros se combinan.
 GET {{baseUrl}}/teachers?q=ana&classType=INDIVIDUAL&maxPrice=2000000&sort=price_asc
 
-### Por modalidad: ONLINE, IN_PERSON o BOTH (según los horarios abiertos a futuro)
-GET {{baseUrl}}/teachers?modality=ONLINE
-
 ### Error de validación (400): mínimo mayor que máximo
 GET {{baseUrl}}/teachers?minPrice=2000000&maxPrice=1000000

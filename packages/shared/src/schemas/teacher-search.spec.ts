@@ -14,14 +14,6 @@ describe('teacherSearchSchema', () => {
     expect(teacherSearchSchema.safeParse({ q }).success).toBe(false);
   });
 
-  it.each(['ONLINE', 'IN_PERSON', 'BOTH'])('acepta la modalidad %s', (modality) => {
-    expect(teacherSearchSchema.parse({ modality }).modality).toBe(modality);
-  });
-
-  it('rechaza una modalidad desconocida', () => {
-    expect(teacherSearchSchema.safeParse({ modality: 'HYBRID' }).success).toBe(false);
-  });
-
   it('convierte los precios de la query string a número', () => {
     const parsed = teacherSearchSchema.parse({ minPrice: '800000', maxPrice: '1500000' });
     expect(parsed).toMatchObject({ minPrice: 800000, maxPrice: 1500000 });
