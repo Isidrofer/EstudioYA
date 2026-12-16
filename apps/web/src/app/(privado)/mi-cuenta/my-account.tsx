@@ -38,6 +38,21 @@ export default function MyAccount() {
         </dl>
       </div>
 
+      {user.role === "ADMIN" && (
+        <div className="mt-6 rounded-xl border border-border bg-white p-6 shadow-sm">
+          <h2 className="font-semibold text-brand-navy">Panel de administración</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Revisá las solicitudes de profesores y su documentación.
+          </p>
+          <Link
+            href="/admin/solicitudes"
+            className={cn(buttonVariants({ size: "lg" }), "mt-4 bg-brand-orange-strong font-semibold text-white hover:opacity-90")}
+          >
+            Ir al panel
+          </Link>
+        </div>
+      )}
+
       {user.role !== "ADMIN" && (
         <div className="mt-6 rounded-xl border border-border bg-white p-6 shadow-sm">
           <h2 className="font-semibold text-brand-navy">

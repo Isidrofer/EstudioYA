@@ -9,6 +9,31 @@ import { useLogout } from "@/hooks/use-logout";
 import { useSession } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
 
+/** Link al panel de administración (FE-08): solo lo ven los usuarios `ADMIN`. */
+function AdminLink({ className, onNavigate }: { className: string; onNavigate?: () => void }) {
+  const { user } = useSession();
+  if (user?.role !== "ADMIN") return null;
+  return (
+    <Link href="/admin" onClick={onNavigate} className={className}>
+      Admin
+    </Link>
+  );
+}
+
+/** `AdminLink` dentro de un `<li>` para el menú de celular (sin `<li>` vacío si no es admin). */
+function AdminLinkItem({ onNavigate }: { onNavigate: () => void }) {
+  const { user } = useSession();
+  if (user?.role !== "ADMIN") return null;
+  return (
+    <li>
+      <AdminLink
+        className="block text-sm font-medium text-white/90 hover:text-white"
+        onNavigate={onNavigate}
+      />
+    </li>
+  );
+}
+
 /** Acciones de cuenta del header según el estado de la sesión (escritorio y celular). */
 function AccountActions({ mobile = false, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {
   const { user, status } = useSession();
@@ -139,6 +164,7 @@ export default function Header() {
           >
             Dar clases
           </Link>
+          <AdminLink className="text-sm font-medium text-white/90 transition-colors hover:text-white" />
           <AccountActions />
         </nav>
 
@@ -212,6 +238,7 @@ export default function Header() {
                 Dar clases
               </Link>
             </li>
+            <AdminLinkItem onNavigate={() => setMenuAbierto(false)} />
             <li>
               <AccountActions mobile onNavigate={() => setMenuAbierto(false)} />
             </li>
