@@ -43,7 +43,11 @@ export const paymentAliasSchema = z
   .regex(/^[A-Za-z0-9.-]+$/, 'El alias solo puede tener letras, números, punto y guion');
 
 /** Nombre del titular de la cuenta, tal como lo ve quien transfiere. */
-export const paymentHolderNameSchema = z.string().trim().min(3).max(120);
+export const paymentHolderNameSchema = z
+  .string()
+  .trim()
+  .min(3, 'Escribí el nombre del titular (mínimo 3 caracteres)')
+  .max(120, 'El nombre del titular puede tener hasta 120 caracteres');
 
 /** Datos de cobro del profesor (`PUT /teachers/me/payment-info`, BE-13). */
 export const teacherPaymentInfoSchema = z.object({

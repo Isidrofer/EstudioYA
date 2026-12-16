@@ -24,6 +24,7 @@
 - Frontend (FE-06): perfil público completo en `/profesores/:teacherId` (datos, estadísticas, bio, materias y precios, reseñas paginadas y horarios disponibles por día), sin alias ni datos de cobro (BR-20). La API suma `GET /teachers/:teacherId/reviews`.
 - Frontend (FE-08): panel de administración en `/admin/solicitudes` (solo `ADMIN`): solicitudes por estado, detalle, descarga de documentos, aprobar y rechazar con motivo.
 - Frontend (FE-10): reservar desde los horarios del perfil del profe, pantalla de la reserva en `/mis-reservas/:bookingId` (monto, alias y titular con "Copiar", cuenta regresiva del plazo, "Ya transferí" con comprobante opcional, estado y cancelación con aviso de devolución) y "Mis reservas" en `/mis-reservas` (próximas y pasadas).
+- Frontend (FE-19): panel de cobros del profesor en `/cobros`: datos de cobro (alias y titular), pagos por confirmar (confirmar con doble chequeo, rechazar con motivo, bajar comprobante) y devoluciones pendientes ("Marcar devolución hecha").
 - Frontend (FE-07): asistente "Quiero ser profesor" en `/quiero-ser-profesor`, con pantalla de estado de la solicitud.
 - Frontend (FE-14): mockups navegables de las pantallas principales en `/mockups` (ver [MOCKUPS](MOCKUPS.md)). Actualizados al pago por transferencia en FE-20.
 - Spike de pagos (BE-07): cerrado. Su decisión fue reemplazada por ADR 0003; lo aprendido sobre webhooks y firma se reutiliza en SUB-01.
@@ -35,7 +36,7 @@
 - Perfil del profesor aprobado (BE-13): `GET/PATCH /teachers/me` (bio y consultas posclase), materias y precios, datos de cobro (alias y titular) y foto de perfil pública sin metadatos. Ver `apps/api/requests/perfil-profesor.http`.
 - Base preparada para pagos por transferencia (BE-17): sin comisión en el código ni en la base, estados `PAYMENT_REPORTED` y `REJECTED`, alias y titular del profesor, `paymentAliasSchema` y `BOOKING_STATUSES` en `packages/shared`.
 
-**Todavía no existe:** el panel de cobros del profesor en la web (FE-19), suscripciones, contenido premium, chat y reseñas.
+**Todavía no existe:** emails de reservas (BE-05, BE-06), suscripciones, contenido premium, chat y reseñas.
 
 ## 2. Cómo trabajar con este backlog
 
@@ -194,7 +195,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | FE-16 | **Planes y precios** (`/planes`): comparación Gratis / Plus / Pro con los datos de la API y botón "Suscribirme" | P2 | M | SUB-02, FE-20 |
 | FE-17 | **Suscribirse y "Mi plan"**: ir al checkout, volver y esperar la activación (el estado lo da la API, no la redirección), ver plan, próxima renovación, dar de baja e historial de cobros | P2 | M | SUB-03, SUB-05 |
 | FE-18 | **Biblioteca** por materia: listado, vista previa para todos y material completo o soluciones según las claves del usuario, con invitación a suscribirse | P2 | L | CNT-03, SUB-04 |
-| FE-19 | **Panel de cobros del profesor:** cargar alias y titular; reservas por confirmar (confirmar, rechazar con motivo, ver comprobante); marcar "Devolución hecha" | P1 | M | BE-08, FE-20 |
+| FE-19 | ✅ **Panel de cobros del profesor:** cargar alias y titular; reservas por confirmar (confirmar, rechazar con motivo, ver comprobante); marcar "Devolución hecha". Ruta: `/cobros` | P1 | M | BE-08, FE-20 |
 | FE-20 | ✅ Actualizar los mockups al nuevo modelo (ver §5) | P0 | M | — |
 | FE-21 | **Mi perfil de profesor** (web): editar bio, foto (subir, ver y borrar), "Acepto consultas posclase", materias y precios (validar con `isPriceInRange` y BR-04), y aviso "Te falta…" según `missingForBookings`. El alias y el titular se cargan en FE-19 | P1 | M | BE-13 |
 
@@ -269,8 +270,8 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 
 ## 11. Orden sugerido
 
-1. **Hecho:** PM-01, PM-02, PM-09, BE-01, BE-02, BE-04, BE-08, BE-13, BE-15 (salvo los tests de beneficios, que se suman con SUB-04), BE-17, FE-05, FE-06, FE-07, FE-08, FE-10 y FE-20. Decisiones D-01 a D-14 resueltas, salvo D-10, D-05 y D-06 (en pausa).
-2. **Etapa 1 · Reservas con transferencia:** ~~BE-01, BE-02 → BE-04 → BE-08 → FE-10~~ → FE-19. En paralelo: FE-05, FE-06, FE-08, FE-21, BE-05, BE-06.
+1. **Hecho:** PM-01, PM-02, PM-09, BE-01, BE-02, BE-04, BE-08, BE-13, BE-15 (salvo los tests de beneficios, que se suman con SUB-04), BE-17, FE-05, FE-06, FE-07, FE-08, FE-10, FE-19 y FE-20. Decisiones D-01 a D-14 resueltas, salvo D-10, D-05 y D-06 (en pausa).
+2. **Etapa 1 · Reservas con transferencia:** ~~BE-01, BE-02 → BE-04 → BE-08 → FE-10 → FE-19~~. En paralelo: FE-05, FE-06, FE-08, FE-21, BE-05, BE-06.
 3. **Etapa 2 · Suscripciones** (sin vender todavía): SUB-01 → SUB-02 → SUB-03, SUB-04, SUB-05 → FE-16, FE-17.
 4. **Etapa 3 · Contenido:** CNT-01 → CNT-02, CNT-03 → FE-18; PM-08 y CNT-04 → **se abre la venta de Plus**.
 5. **Etapa 4 · Comunidad:** BE-09, FE-12 (reseñas y ranking) → BE-10, FE-11 (chat) → SUB-07 → **se abre la venta de Pro**.
