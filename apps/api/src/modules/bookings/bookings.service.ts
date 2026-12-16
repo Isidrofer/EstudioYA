@@ -1,7 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, StreamableFile } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import {
+  ALLOWED_DOCUMENT_FORMATS_LABEL,
   classAmountCents,
+  MAX_PAYMENT_PROOF_BYTES,
+  type RejectBookingInput,
   type BookingDto,
   type BookingListQuery,
   type CancelBookingInput,
@@ -13,7 +17,10 @@ import {
   teacherSlotsLockKey,
 } from '../../common/active-bookings';
 import { ApiProblem, conflict, forbidden, notFound } from '../../common/api-problem';
+import { expireOverdueBookings } from '../../common/expire-bookings';
+import { detectFileType } from '../../common/file-type';
 import { PrismaService } from '../../prisma/prisma.service';
+import { StorageService } from '../../storage/storage.service';
 import { SlotGenerationService } from '../availability/slot-generation.service';
 import { AvatarUrls } from '../teachers/avatar-urls';
 import { cancellationOutcome, paymentDueAtFor } from './booking-rules';
@@ -25,8 +32,8 @@ const bookingOverlap = (detail: string) =>
   new ApiProblem(409, 'BOOKING_OVERLAP', 'Ya tenés otra clase en ese horario', detail);
 
 /**
- * Reservas (BE-04). Crear, listar, ver y cancelar (BR-13). El aviso de pago, la confirmación,
- * el rechazo, la devolución y el job de vencimiento son de BE-08.
+ * Reservas. BE-04: crear, listar, ver y cancelar (BR-13). BE-08: "Ya transferí" con comprobante,
+ * confirmación o rechazo del profesor y "Devolución hecha". Los jobs están en BookingJobsService.
  *
  * Vencimiento perezoso: una `PENDING_PAYMENT` con el plazo vencido (BR-06) deja de ocupar lugar en
  * el momento (`activeBookingWhere`) y se marca `EXPIRED` cuando una operación la toca.
@@ -37,6 +44,7 @@ export class BookingsService {
     private readonly prisma: PrismaService,
     private readonly avatars: AvatarUrls,
     private readonly slots: SlotGenerationService,
+    private readonly storage: StorageService,
   ) {}
 
   /**
@@ -103,10 +111,15 @@ export class BookingsService {
           }
 
           // Vencimiento perezoso: las pendientes vencidas del horario y del alumno ya no cuentan.
-          await tx.booking.updateMany({
+          const overdue = await tx.booking.findMany({
             where: { ...overduePendingWhere(now), OR: [{ slotId }, { studentId: userId }] },
-            data: { status: 'EXPIRED' },
+            select: { id: true },
           });
+          await expireOverdueBookings(
+            tx,
+            overdue.map((b) => b.id),
+            now,
+          );
 
           const already = await tx.booking.findFirst({
             where: {
@@ -186,10 +199,15 @@ export class BookingsService {
     } else {
       scope = { studentId: userId };
     }
-    await this.prisma.booking.updateMany({
+    const overdue = await this.prisma.booking.findMany({
       where: { AND: [scope, overduePendingWhere(now)] },
-      data: { status: 'EXPIRED' },
+      select: { id: true },
     });
+    await expireOverdueBookings(
+      this.prisma,
+      overdue.map((b) => b.id),
+      now,
+    );
 
     const where: Prisma.BookingWhereInput = {
       AND: [
@@ -228,10 +246,7 @@ export class BookingsService {
 
   /** Detalle. Solo lo ven el alumno de la reserva y el profesor de la clase (si no, 404). */
   async get(userId: string, bookingId: string, now = new Date()): Promise<BookingDto> {
-    await this.prisma.booking.updateMany({
-      where: { id: bookingId, ...overduePendingWhere(now) },
-      data: { status: 'EXPIRED' },
-    });
+    await expireOverdueBookings(this.prisma, [bookingId], now);
     const { row, viewer } = await this.loadForViewer(userId, bookingId);
     return toBookingDto(row, viewer, this.avatars, now);
   }
@@ -284,6 +299,207 @@ export class BookingsService {
     const teacherProfileId = current.teacher.id;
     await this.slots.syncTeacher(teacherProfileId);
     return this.get(userId, bookingId, now);
+  }
+
+  // ───────────── BE-08: pago por transferencia ─────────────
+
+  /**
+   * El alumno avisa "Ya transferí" (BR-06), con comprobante opcional (PDF, JPG o PNG, hasta 5 MB,
+   * validado por contenido). Si ya había avisado, el comprobante nuevo reemplaza al anterior.
+   */
+  async reportPayment(
+    userId: string,
+    bookingId: string,
+    file: Express.Multer.File | undefined,
+    now = new Date(),
+  ): Promise<BookingDto> {
+    const current = await this.get(userId, bookingId, now);
+    if (current.viewerRole !== 'STUDENT')
+      throw forbidden('Solo el alumno de la reserva avisa el pago.');
+    if (!current.canReportPayment) {
+      throw conflict(
+        current.status === 'EXPIRED'
+          ? 'Venció el plazo para avisar el pago y se liberó el lugar. Si ya transferiste, escribile al profesor o a soporte.'
+          : 'La reserva ya no espera el pago.',
+      );
+    }
+    if (current.status === 'PAYMENT_REPORTED' && !file) {
+      throw conflict('Ya avisaste el pago. Si querés, adjuntá el comprobante.');
+    }
+
+    let receipt: { key: string; mimeType: string; sizeBytes: number } | null = null;
+    if (file) {
+      const invalid = (message: string) =>
+        new ApiProblem(400, 'VALIDATION_ERROR', 'Solicitud inválida', undefined, [
+          { field: 'file', message },
+        ]);
+      if (file.size === 0) throw invalid('El archivo está vacío.');
+      if (file.size > MAX_PAYMENT_PROOF_BYTES) throw invalid('El archivo supera los 5 MB.');
+      const detected = detectFileType(file.buffer);
+      if (!detected)
+        throw invalid(`Formato no permitido. Subí un ${ALLOWED_DOCUMENT_FORMATS_LABEL}.`);
+      receipt = {
+        key: `payment-proofs/${bookingId}/${randomUUID()}.${detected.ext}`,
+        mimeType: detected.mime,
+        sizeBytes: file.size,
+      };
+      await this.storage.put(receipt.key, file.buffer);
+    }
+
+    const previous = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { paymentReceiptKey: true },
+    });
+    const firstReport = current.status === 'PENDING_PAYMENT';
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.booking.updateMany({
+          where: { id: bookingId, status: current.status },
+          data: {
+            status: 'PAYMENT_REPORTED',
+            ...(firstReport ? { paymentReportedAt: now } : {}),
+            ...(receipt
+              ? {
+                  paymentReceiptKey: receipt.key,
+                  paymentReceiptMimeType: receipt.mimeType,
+                  paymentReceiptSizeBytes: receipt.sizeBytes,
+                }
+              : {}),
+          },
+        });
+        if (updated.count !== 1)
+          throw conflict('La reserva cambió mientras avisabas el pago. Volvé a intentarlo.');
+        if (firstReport) {
+          await tx.outboxEvent.create({
+            data: {
+              routingKey: 'booking.payment_reported',
+              payload: { bookingId, withProof: !!receipt },
+            },
+          });
+        }
+      });
+    } catch (error) {
+      if (receipt) await this.storage.delete(receipt.key);
+      throw error;
+    }
+    if (receipt && previous?.paymentReceiptKey)
+      await this.storage.delete(previous.paymentReceiptKey);
+    return this.get(userId, bookingId, now);
+  }
+
+  /** Comprobante: solo el profesor de la clase y los admins (ADR 0003 §3.3). */
+  async getPaymentProof(
+    userId: string,
+    isAdmin: boolean,
+    bookingId: string,
+  ): Promise<StreamableFile> {
+    const row = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        paymentReceiptKey: true,
+        paymentReceiptMimeType: true,
+        paymentReceiptSizeBytes: true,
+        slot: { select: { teacher: { select: { userId: true } } } },
+      },
+    });
+    if (!row || (!isAdmin && row.slot.teacher.userId !== userId))
+      throw notFound('La reserva no existe.');
+    if (!row.paymentReceiptKey) throw notFound('La reserva no tiene comprobante.');
+    const stream = await this.storage.getStream(row.paymentReceiptKey);
+    const ext = row.paymentReceiptKey.split('.').pop();
+    return new StreamableFile(stream, {
+      type: row.paymentReceiptMimeType ?? 'application/octet-stream',
+      length: row.paymentReceiptSizeBytes ?? undefined,
+      disposition: `attachment; filename="comprobante-${bookingId}.${ext}"`,
+    });
+  }
+
+  /** El profesor confirma que recibió la transferencia (BR-12), con o sin aviso del alumno. */
+  async confirm(userId: string, bookingId: string, now = new Date()): Promise<BookingDto> {
+    const current = await this.asTeacher(userId, bookingId, now);
+    if (!current.canConfirm) throw conflict(this.whyNotDecide(current, now));
+    await this.transition(
+      bookingId,
+      current.status,
+      { status: 'CONFIRMED', confirmedAt: now },
+      {
+        routingKey: 'booking.confirmed',
+        payload: { bookingId },
+      },
+    );
+    return this.get(userId, bookingId, now);
+  }
+
+  /** El profesor no recibió el pago o no puede dar la clase: `REJECTED` con motivo. Libera el lugar. */
+  async reject(
+    userId: string,
+    bookingId: string,
+    input: RejectBookingInput,
+    now = new Date(),
+  ): Promise<BookingDto> {
+    const current = await this.asTeacher(userId, bookingId, now);
+    if (!current.canReject) throw conflict(this.whyNotDecide(current, now));
+    await this.transition(
+      bookingId,
+      current.status,
+      { status: 'REJECTED', rejectedAt: now, rejectionReason: input.reason },
+      { routingKey: 'booking.rejected', payload: { bookingId } },
+    );
+    // Igual que al cancelar: si el horario ya no está en la agenda, se cierra (BE-02).
+    await this.slots.syncTeacher(current.teacher.id);
+    return this.get(userId, bookingId, now);
+  }
+
+  /** El profesor marca que ya le devolvió el dinero al alumno (BR-13). */
+  async markRefundDone(userId: string, bookingId: string, now = new Date()): Promise<BookingDto> {
+    const current = await this.asTeacher(userId, bookingId, now);
+    if (!current.canMarkRefundDone) {
+      throw conflict(
+        current.refundDoneAt
+          ? 'La devolución ya estaba marcada como hecha.'
+          : 'Esta reserva no tiene una devolución pendiente.',
+      );
+    }
+    await this.transition(
+      bookingId,
+      current.status,
+      { refundDoneAt: now },
+      {
+        routingKey: 'booking.refund_done',
+        payload: { bookingId },
+      },
+    );
+    return this.get(userId, bookingId, now);
+  }
+
+  private async asTeacher(userId: string, bookingId: string, now: Date): Promise<BookingDto> {
+    const current = await this.get(userId, bookingId, now);
+    if (current.viewerRole !== 'TEACHER')
+      throw forbidden('Solo el profesor de la clase puede hacer esto.');
+    return current;
+  }
+
+  private whyNotDecide(b: BookingDto, now: Date): string {
+    if (b.status === 'EXPIRED')
+      return 'La reserva venció porque el alumno no avisó el pago a tiempo.';
+    if (new Date(b.startsAt) <= now)
+      return 'La clase ya empezó: ya no se puede confirmar ni rechazar.';
+    return 'La reserva ya no espera la confirmación del pago.';
+  }
+
+  /** Cambia la reserva solo si sigue en `from` (si otro la cambió mientras tanto, 409) y escribe el evento. */
+  private async transition(
+    bookingId: string,
+    from: BookingDto['status'],
+    data: Prisma.BookingUpdateManyMutationInput,
+    event: { routingKey: string; payload: Prisma.InputJsonValue },
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.booking.updateMany({ where: { id: bookingId, status: from }, data });
+      if (updated.count !== 1)
+        throw conflict('La reserva cambió mientras tanto. Volvé a cargarla.');
+      await tx.outboxEvent.create({ data: event });
+    });
   }
 
   // ───────────── helpers ─────────────

@@ -294,22 +294,25 @@ model WeeklyAvailability {
 }
 
 model AvailabilitySlot {
-  id               String     @id @default(uuid()) @db.Uuid
-  teacherProfileId String     @db.Uuid
-  subjectId        String     @db.Uuid
-  classType        ClassType
-  startsAt         DateTime   @db.Timestamptz(3)
-  endsAt           DateTime   @db.Timestamptz(3)
+  id                String     @id @default(uuid()) @db.Uuid
+  teacherProfileId  String     @db.Uuid
+  subjectId         String     @db.Uuid
+  classType         ClassType
+  startsAt          DateTime   @db.Timestamptz(3)
+  endsAt            DateTime   @db.Timestamptz(3)
   /// Precio por hora por alumno, copiado de `teacher_subjects`. En los horarios generados desde la
   /// agenda se actualiza al sincronizar mientras no tengan reservas (BE-02); la reserva congela su importe.
-  priceCents       Int
-  minStudents      Int        @default(1)
-  maxStudents      Int        @default(1)
-  meetingUrl       String? // link de videollamada; todas las clases son virtuales (BR-24)
-  status           SlotStatus @default(OPEN)
+  priceCents        Int
+  minStudents       Int        @default(1)
+  maxStudents       Int        @default(1)
+  meetingUrl        String? // link de videollamada; todas las clases son virtuales (BR-24)
+  status            SlotStatus @default(OPEN)
   /// true = lo generó BE-02 a partir de la agenda semanal; la sincronización solo toca estos.
-  fromWeeklyAgenda Boolean    @default(false)
-  createdAt        DateTime   @default(now()) @db.Timestamptz(3)
+  fromWeeklyAgenda  Boolean    @default(false)
+  /// true = se cerró a propósito (por ejemplo, una grupal que no llegó al mínimo, BR-13): la
+  /// sincronización no vuelve a generar una clase en ese horario aunque siga en la agenda.
+  blockRegeneration Boolean    @default(false)
+  createdAt         DateTime   @default(now()) @db.Timestamptz(3)
 
   teacher  TeacherProfile @relation(fields: [teacherProfileId], references: [id], onDelete: Cascade)
   subject  Subject        @relation(fields: [subjectId], references: [id])
@@ -341,6 +344,8 @@ model Booking {
   paymentReceiptKey       String?
   paymentReceiptMimeType  String?
   paymentReceiptSizeBytes Int?
+  /// Cuándo se le recordó al profesor que confirme un pago informado hace 24 h (BR-12). Una sola vez.
+  confirmationReminderAt  DateTime?     @db.Timestamptz(3)
   confirmedAt             DateTime?     @db.Timestamptz(3)
   rejectedAt              DateTime?     @db.Timestamptz(3)
   rejectionReason         String?
@@ -363,6 +368,7 @@ model Booking {
   @@index([studentId, startsAt])
   @@index([slotId, status])
   @@index([status, paymentDueAt])
+  @@index([status, paymentReportedAt])
   @@map("bookings")
 }
 
