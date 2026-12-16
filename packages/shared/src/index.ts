@@ -10,3 +10,4 @@ export * from './schemas/booking';
 export * from './schemas/teacher-profile';
 export * from './schemas/weekly-availability';
 export * from './schemas/availability-slots';
+export * from './schemas/bookings-api';

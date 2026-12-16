@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ACTIVE_BOOKING_STATUSES, SLOT_GENERATION_HORIZON_DAYS } from '@estudioya/shared';
+import { teacherSlotsLockKey } from '../../common/active-bookings';
 import { AR_TIME_ZONE } from '../../common/time-zone';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -41,8 +42,8 @@ export class SlotGenerationService {
   async syncTeacher(teacherProfileId: string, now = new Date()): Promise<SlotSyncResult> {
     return this.prisma.$transaction(
       async (tx) => {
-        // Un lock por profesor: la agenda guardada y el job diario no se pisan.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`slots:${teacherProfileId}`}))`;
+        // Un lock por profesor: la agenda guardada, el job diario y las reservas (BE-04) no se pisan.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${teacherSlotsLockKey(teacherProfileId)}))`;
 
         const profile = await tx.teacherProfile.findUnique({
           where: { id: teacherProfileId },

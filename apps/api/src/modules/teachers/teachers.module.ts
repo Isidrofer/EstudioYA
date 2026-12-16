@@ -15,6 +15,6 @@ import { TeachersService } from './teachers.service';
   // TeacherProfileController (`teachers/me`) va antes que TeachersController (`teachers/:teacherId`).
   controllers: [TeacherApplicationsController, TeacherProfileController, TeachersController],
   providers: [TeacherApplicationsService, TeachersService, TeacherProfileService, AvatarUrls],
-  exports: [TeacherApplicationsService, TeachersService, TeacherProfileService],
+  exports: [TeacherApplicationsService, TeachersService, TeacherProfileService, AvatarUrls],
 })
 export class TeachersModule {}

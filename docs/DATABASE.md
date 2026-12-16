@@ -62,11 +62,11 @@ Tablas independientes: `faqs`, `platform_settings`, `webhook_events`, `outbox_ev
 
 La base no puede contar cupos por sí sola. Al reservar se hace, dentro de **una transacción**:
 
-1. `SELECT … FROM availability_slots WHERE id = $1 FOR UPDATE` (bloquea el slot).
-2. Contar reservas activas del slot (`ACTIVE_BOOKING_STATUSES` de `packages/shared`: `PENDING_PAYMENT`, `PAYMENT_REPORTED` y `CONFIRMED`). Si `count >= maxStudents` ⇒ error `SLOT_UNAVAILABLE`.
+1. `pg_advisory_xact_lock` con la clave del profesor (la misma que usa la sincronización de horarios de BE-02) y `SELECT … FROM availability_slots WHERE id = $1 FOR UPDATE` (bloquea el slot).
+2. Contar reservas activas del slot: `PAYMENT_REPORTED`, `CONFIRMED` y `PENDING_PAYMENT` con el plazo vigente (`activeBookingWhere` en `apps/api/src/common/active-bookings.ts`). Si `count >= maxStudents` ⇒ error `SLOT_UNAVAILABLE`.
 3. Insertar la reserva en `PENDING_PAYMENT` con `paymentDueAt` según BR-06 (`BOOKING_PAYMENT_WINDOW_MINUTES` = 10 min, nunca después de 2 h antes del inicio).
 
-Una reserva `PENDING_PAYMENT` vencida pasa a `EXPIRED` por el job `bookings.expire` y libera el cupo. `PAYMENT_REPORTED` no vence: espera la confirmación del profesor (BR-12).
+Una reserva `PENDING_PAYMENT` vencida deja de ocupar el cupo en el momento y pasa a `EXPIRED` cuando una operación la toca (BE-04); el job `bookings.expire` (BE-08) la va a vencer sin esperar a eso. `PAYMENT_REPORTED` no vence: espera la confirmación del profesor (BR-12).
 
 ## Agenda semanal (BE-01)
 

@@ -93,7 +93,7 @@ Cada módulo vive en `apps/api/src/modules/<nombre>/` con su controller, service
 | `teachers` | Solicitud de alta de profesor (datos, materias y precios, certificados). Búsqueda y perfil público (`TeachersController`). Perfil del profesor aprobado (`TeacherProfileController`, `teachers/me`): bio, consultas posclase, materias y precios, datos de cobro y foto. Pendiente: ranking real (`rankingScore`) | ✅ |
 | `storage` | Almacenamiento privado de archivos (disco local en desarrollo) | ✅ |
 | `availability` | Agenda semanal del profesor (`WeeklyAvailabilityController`, BE-01) y horarios reservables (BE-02): `SlotGenerationService` los genera desde la agenda para los próximos 28 días y los sincroniza al guardar la agenda, al cambiar precios y con un job diario (`SlotGenerationScheduler`); `AvailableSlotsController` los muestra al público | ✅ |
-| `bookings` | Reservas, cupos, cancelaciones, vencimientos, datos de cobro del profesor, aviso y confirmación del pago por transferencia, devoluciones pendientes | ⬜ |
+| `bookings` | Reservas (BE-04): crear con lock del profesor y bloqueo del horario, listar como alumno o profesor, detalle y cancelación según BR-13 (`BookingsController`). Pendiente (BE-08): aviso y confirmación del pago, rechazo, devolución hecha y job de vencimiento | 🟨 |
 | `subscriptions` | Planes, checkout y webhooks de Mercado Pago Suscripciones, estado de cada suscripción y beneficios por clave (`EntitlementsService`) | ⬜ |
 | `content` | Material por materia y modelos de examen: subida, revisión del admin y acceso según los beneficios del usuario | ⬜ |
 | `chat` | Conversaciones, mensajes, moderación, reportes | ⬜ |
@@ -289,15 +289,17 @@ Prefijo `/api/v1`. *Acceso:* **P** público · **S** estudiante · **T** profeso
 
 | Método | Ruta | Acceso | Descripción | Estado |
 |---|---|---|---|---|
-| POST | `/bookings` | S | Reserva un slot `{ slotId }`: queda `PENDING_PAYMENT` y devuelve monto, `paymentDueAt`, alias y titular del profesor (BR-06, BR-20) | ⬜ |
-| GET | `/bookings?status=&role=` | S, T | Mis reservas (como alumno o como profesor) | ⬜ |
-| GET | `/bookings/:bookingId` | S, T | Detalle. El alias solo aparece mientras la reserva espera el pago | ⬜ |
+| POST | `/bookings` | S | Reserva un horario `{ slotId }` (`createBookingSchema`): queda `PENDING_PAYMENT` y devuelve `BookingDto` con `amountCents` (BR-02), `paymentDueAt` (10 min, nunca después de 2 h antes del inicio, BR-06) y alias y titular del profesor (BR-20). `201` con `Location`. Errores: horario lleno, cancelado, a menos de 2 h o profesor que no recibe reservas → `409 SLOT_UNAVAILABLE`; otra clase activa que se pisa → `409 BOOKING_OVERLAP`; ya reservado por el mismo alumno o clase propia → `409 CONFLICT`; un admin → `403` | ✅ |
+| GET | `/bookings?role=&when=&status=&page=&pageSize=` | S, T | Mis reservas (`Paginated<BookingDto>`): `role=student` (por defecto) o `role=teacher` (las de mis clases; `404` si no tengo perfil de profesor). `when=upcoming` (no terminadas, de la más próxima) o `when=past` (terminadas, de la más reciente) | ✅ |
+| GET | `/bookings/:bookingId` | S, T | Detalle (`BookingDto`). Solo para el alumno de la reserva y el profesor de la clase (si no, `404`). El alumno ve el alias mientras la reserva espera el pago y el link con la reserva `CONFIRMED`; el profesor ve el link siempre. Trae `canCancel` y `freeCancellationUntil` | ✅ |
 | POST | `/bookings/:bookingId/payment-report` | S | "Ya transferí", con comprobante opcional (`multipart/form-data`, PDF/JPG/PNG, 5 MB). Pasa a `PAYMENT_REPORTED` | ⬜ |
 | GET | `/bookings/:bookingId/payment-proof` | T, A | Descarga el comprobante (solo el profesor de la reserva y admins) | ⬜ |
 | POST | `/bookings/:bookingId/confirm` | T | El profesor confirma que recibió el pago: `CONFIRMED` (BR-12) | ⬜ |
 | POST | `/bookings/:bookingId/reject` | T | El profesor no recibió el pago o rechaza la reserva `{ reason }`: `REJECTED` | ⬜ |
-| POST | `/bookings/:bookingId/cancel` | S, T | Cancela según BR-13 (marca `refundDue` si corresponde) | ⬜ |
+| POST | `/bookings/:bookingId/cancel` | S, T | Cancela según BR-13 (`cancelBookingSchema`): antes del inicio y con la reserva activa (si no, `409`). Alumno: devolución (`refundDue`) si ya había transferido y faltan 24 h o más. Profesor: motivo obligatorio y siempre devolución si había pago. Libera el lugar | ✅ |
 | POST | `/bookings/:bookingId/refund-done` | T | El profesor marca la devolución como hecha | ⬜ |
+
+> **Nota sobre las reservas (BE-04):** la reserva toma el mismo lock por profesor que la sincronización de horarios (BE-02, `teacherSlotsLockKey`) y después bloquea la fila del horario; así el profesor no puede cambiar ni borrar un horario mientras alguien lo reserva. Una `PENDING_PAYMENT` con el plazo vencido **no ocupa lugar** desde ese momento (`activeBookingWhere`), aunque el job de vencimiento (BE-08) todavía no exista: se marca `EXPIRED` cuando una operación la toca (reservar, listar, ver o cancelar). Cancelar una reserva sincroniza los horarios del profesor, así un horario que había quedado fuera de la agenda se cierra apenas pierde su última reserva. Cada reserva creada o cancelada escribe `booking.created` o `booking.cancelled` en el outbox.
 
 ### Suscripciones y beneficios
 
