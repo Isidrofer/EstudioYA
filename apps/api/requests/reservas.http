@@ -1,0 +1,74 @@
+# Reservas (BE-04). Extensión "REST Client" de VS Code.
+#
+# ANTES: un profesor aprobado, con alias y titular cargados y con agenda semanal (perfil-profesor.http
+# y agenda-semanal.http). Los horarios reservables salen de GET /teachers/:id/availability.
+# Acá se actúa como ALUMNO (paso 1) y después como PROFESOR (paso 7). Cada bloque usa la cookie de la
+# última sesión iniciada. El aviso de pago, la confirmación y el rechazo son de BE-08.
+
+@baseUrl = http://localhost:4000/api/v1
+
+### 1. Alumno: registrarse (o iniciar sesión con el paso 1b)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{
+  "email": "alumna@ejemplo.com",
+  "password": "una-clave-larga-123",
+  "firstName": "Ana",
+  "lastName": "Pérez",
+  "isAdultDeclaration": true,
+  "acceptTerms": true
+}
+
+### 1b. Alumno: login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "email": "alumna@ejemplo.com", "password": "una-clave-larga-123" }
+
+### 2. Ver horarios del profesor (REEMPLAZAR el id) y copiar el id de un horario
+GET {{baseUrl}}/teachers/REEMPLAZAR-ID-PROFESOR/availability
+
+### 3. Reservar: queda PENDING_PAYMENT con monto, plazo (paymentDueAt, 10 min) y alias del profesor
+# @name reserva
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "slotId": "REEMPLAZAR-ID-HORARIO" }
+
+### 3b. Reservar otra vez el mismo horario → 409
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "slotId": "REEMPLAZAR-ID-HORARIO" }
+
+### 4. Mis reservas (próximas). También: ?when=past, ?status=CANCELLED, ?page=2
+GET {{baseUrl}}/bookings?when=upcoming
+
+### 5. Detalle (el alias se ve mientras la reserva espera el pago; el link, cuando está confirmada)
+GET {{baseUrl}}/bookings/{{reserva.response.body.id}}
+
+### 6. Cancelar como alumno (BR-13: con devolución si ya había transferido y faltan 24 h o más)
+POST {{baseUrl}}/bookings/{{reserva.response.body.id}}/cancel
+X-Requested-With: estudioya
+
+### 7. Profesor: login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "email": "profe@ejemplo.com", "password": "una-clave-larga-123" }
+
+### 8. Profesor: reservas de mis clases (ve el link y a los alumnos, nunca su propio alias)
+GET {{baseUrl}}/bookings?role=teacher&when=upcoming
+
+### 9. Profesor: cancelar una reserva (el motivo es obligatorio; si había pago, devolución total)
+POST {{baseUrl}}/bookings/REEMPLAZAR-ID-RESERVA/cancel
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "reason": "Me surgió un examen ese día, perdón." }
