@@ -5,7 +5,13 @@ import {
   type BookingStatus,
 } from '@estudioya/shared';
 import type { AvatarUrls } from '../teachers/avatar-urls';
-import { cancellationOutcome, freeCancellationUntil } from './booking-rules';
+import {
+  canDecidePayment,
+  canMarkRefundDone,
+  canReportPayment,
+  cancellationOutcome,
+  freeCancellationUntil,
+} from './booking-rules';
 
 /** Lo que se carga de una reserva para armar el DTO. */
 export const bookingSelect = {
@@ -25,6 +31,9 @@ export const bookingSelect = {
   cancelReason: true,
   refundDue: true,
   refundDoneAt: true,
+  paymentReceiptKey: true,
+  paymentReceiptMimeType: true,
+  paymentReceiptSizeBytes: true,
   completedAt: true,
   createdAt: true,
   student: { select: { id: true, firstName: true, lastName: true } },
@@ -102,7 +111,20 @@ export function toBookingDto(
     refundDoneAt: iso(row.refundDoneAt),
     completedAt: iso(row.completedAt),
     createdAt: row.createdAt.toISOString(),
+    hasPaymentProof: !!row.paymentReceiptKey,
+    paymentProof:
+      viewer === 'TEACHER' && row.paymentReceiptKey
+        ? { mimeType: row.paymentReceiptMimeType!, sizeBytes: row.paymentReceiptSizeBytes! }
+        : null,
     canCancel: cancellationOutcome({ status, startsAt: row.startsAt, now, by: viewer }).allowed,
+    canReportPayment:
+      viewer === 'STUDENT' &&
+      canReportPayment({ status, paymentDueAt: row.paymentDueAt, startsAt: row.startsAt, now }),
+    canConfirm: viewer === 'TEACHER' && canDecidePayment({ status, startsAt: row.startsAt, now }),
+    canReject: viewer === 'TEACHER' && canDecidePayment({ status, startsAt: row.startsAt, now }),
+    canMarkRefundDone:
+      viewer === 'TEACHER' &&
+      canMarkRefundDone({ status, refundDue: row.refundDue, refundDoneAt: row.refundDoneAt }),
     freeCancellationUntil: freeCancellationUntil(row.startsAt).toISOString(),
   };
 }

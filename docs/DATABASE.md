@@ -66,7 +66,9 @@ La base no puede contar cupos por sí sola. Al reservar se hace, dentro de **una
 2. Contar reservas activas del slot: `PAYMENT_REPORTED`, `CONFIRMED` y `PENDING_PAYMENT` con el plazo vigente (`activeBookingWhere` en `apps/api/src/common/active-bookings.ts`). Si `count >= maxStudents` ⇒ error `SLOT_UNAVAILABLE`.
 3. Insertar la reserva en `PENDING_PAYMENT` con `paymentDueAt` según BR-06 (`BOOKING_PAYMENT_WINDOW_MINUTES` = 10 min, nunca después de 2 h antes del inicio).
 
-Una reserva `PENDING_PAYMENT` vencida deja de ocupar el cupo en el momento y pasa a `EXPIRED` cuando una operación la toca (BE-04); el job `bookings.expire` (BE-08) la va a vencer sin esperar a eso. `PAYMENT_REPORTED` no vence: espera la confirmación del profesor (BR-12).
+Una reserva `PENDING_PAYMENT` vencida deja de ocupar el cupo en el momento y pasa a `EXPIRED` cuando una operación la toca (BE-04) o cuando corre el job de reservas (BE-08, cada minuto). `PAYMENT_REPORTED` no vence: espera la confirmación del profesor; si llega el inicio sin confirmar, el job la cancela con devolución (BR-12).
+
+Una grupal con `minStudents > 1` que 24 h antes del inicio no llega al mínimo se cancela entera (BR-13): sus reservas activas pasan a `CANCELLED` (`cancelledBy = SYSTEM`, con devolución a quien ya había pagado) y el horario a `CANCELLED` con `blockRegeneration = true`, para que la sincronización con la agenda no lo vuelva a abrir.
 
 ## Agenda semanal (BE-01)
 
@@ -81,6 +83,7 @@ Una reserva `PENDING_PAYMENT` vencida deja de ocupar el cupo en el momento y pas
 | Sin reservas | Se actualizan precio, cupos y link si cambiaron | Se **borra** |
 | Solo con reservas inactivas (vencidas, canceladas, rechazadas) | Igual que sin reservas | Pasa a `CANCELLED` (no se puede borrar: lo referencian las reservas) |
 | Con reservas activas (`PENDING_PAYMENT`, `PAYMENT_REPORTED`, `CONFIRMED`) | Solo se actualiza el link | **Se deja.** El profesor decide si lo cancela (BE-04, con devolución según BR-13). Una clase nueva de la agenda que se pisaría con él no se crea |
+| Cerrado a propósito (`blockRegeneration = true`, ej. grupal cancelada por BR-13) | No se vuelve a crear ni a abrir | Se deja |
 
 "Misma clase" = mismo inicio, fin, materia y tipo de clase. Se sincroniza al guardar la agenda, al cambiar los precios de una materia y con el job diario (ARCHITECTURE, *Jobs programados*). Es idempotente.
 
@@ -137,6 +140,7 @@ Ver [CONTRIBUTING.md](../CONTRIBUTING.md#migraciones-de-base-de-datos). Procedim
 | `teacher_profile_management` | 2026-12-15 | BE-13. `teacher_profiles`: `avatarUrl` → `avatarKey` (clave en el almacenamiento; nunca tuvo datos), nueva `acceptsPostClassQuestions` (`false` por defecto) y `CHECK` de formato del alias y de alias + titular juntos |
 | `weekly_availability` | 2026-12-16 | BE-01. Tabla `weekly_availability` (agenda semanal del profesor) con sus `CHECK` y la restricción `EXCLUDE` contra bloques solapados del mismo día. Solo clases virtuales (BR-24): se quitan `modality` y `location` de `availability_slots` y el enum `Modality` |
 | `generated_slots` | 2026-12-16 | BE-02. `availability_slots.fromWeeklyAgenda` (los genera la agenda) e índice `(teacherProfileId, status, startsAt)` |
+| `transfer_payment_flow` | 2026-12-16 | BE-08. `availability_slots.blockRegeneration` (horario cerrado a propósito que la agenda no regenera), `bookings.confirmationReminderAt` (recordatorio de BR-12 ya enviado) e índice `(status, paymentReportedAt)` para el job de reservas |
 
 **Datos de prueba:** `npm run db:seed` carga facultades y materias de ejemplo (`apps/api/prisma/seed.ts`). Es idempotente (upsert por `slug`). Hay que reemplazar el contenido por el de la universidad real antes de lanzar.
 

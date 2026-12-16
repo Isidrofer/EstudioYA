@@ -3,8 +3,8 @@ import type { ClassType } from '../constants';
 import { BOOKING_STATUSES, type BookingStatus } from './booking';
 
 /**
- * Reservas (BE-04): crear, listar, ver y cancelar. El aviso de pago, la confirmación, el rechazo
- * y la devolución son de BE-08.
+ * Reservas. BE-04: crear, listar, ver y cancelar. BE-08: aviso de pago ("Ya transferí") con
+ * comprobante opcional, confirmación o rechazo del profesor y "Devolución hecha".
  */
 
 /** BR-13: el alumno cancela con devolución total hasta 24 h antes del inicio. */
@@ -51,6 +51,17 @@ export const cancelBookingSchema = z.preprocess(
 );
 export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;
 
+/** Comprobante de transferencia: PDF, JPG o PNG, hasta 5 MB (validado por contenido). */
+export const MAX_PAYMENT_PROOF_BYTES = 5 * 1024 * 1024;
+
+/** `POST /bookings/:bookingId/reject`: el profesor siempre explica por qué. */
+export const rejectBookingSchema = z
+  .object({
+    reason: z.string().trim().min(10, 'Explicá el motivo (mínimo 10 caracteres)').max(500),
+  })
+  .strict();
+export type RejectBookingInput = z.infer<typeof rejectBookingSchema>;
+
 // ───────────── Respuestas de la API ─────────────
 
 export interface BookingDto {
@@ -89,8 +100,20 @@ export interface BookingDto {
   refundDoneAt: string | null;
   completedAt: string | null;
   createdAt: string;
+  /** Si el alumno adjuntó comprobante. Solo lo descargan el profesor y los admins. */
+  hasPaymentProof: boolean;
+  /** Datos del comprobante, solo para el profesor. */
+  paymentProof: { mimeType: string; sizeBytes: number } | null;
   /** Si quien mira la puede cancelar ahora. */
   canCancel: boolean;
+  /** Alumno: puede avisar "Ya transferí" (o cambiar el comprobante si ya avisó). */
+  canReportPayment: boolean;
+  /** Profesor: puede confirmar que recibió el pago (BR-12). */
+  canConfirm: boolean;
+  /** Profesor: puede rechazar la reserva con motivo. */
+  canReject: boolean;
+  /** Profesor: puede marcar la devolución como hecha (BR-13). */
+  canMarkRefundDone: boolean;
   /** Hasta cuándo el alumno cancela con devolución total (inicio − 24 h, BR-13). */
   freeCancellationUntil: string;
 }

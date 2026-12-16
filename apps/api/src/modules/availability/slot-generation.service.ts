@@ -31,6 +31,7 @@ export interface SlotSyncResult {
  * - Nunca toca precio ni cupos de un horario con reservas activas, ni lo borra: si ya no está en la
  *   agenda, queda hasta que el profesor lo cancele (BE-04, con devolución según BR-13).
  * - Profesores no aprobados: no se les generan horarios nuevos (la consulta pública tampoco los muestra).
+ * - Horarios con `blockRegeneration` (cerrados a propósito, BE-08) no se vuelven a generar.
  */
 @Injectable()
 export class SlotGenerationService {
@@ -113,8 +114,13 @@ export class SlotGenerationService {
             totalBookings: bookings.length,
           }));
         const manual = future.filter((s) => !s.fromWeeklyAgenda);
+        // Horarios cerrados a propósito (BR-13, BE-08): no se vuelve a generar una clase encima.
+        const closed = await tx.availabilitySlot.findMany({
+          where: { teacherProfileId, blockRegeneration: true, startsAt: { gt: now } },
+          select: { startsAt: true, endsAt: true },
+        });
 
-        const diff = diffAgendaSlots(existing, planned, manual);
+        const diff = diffAgendaSlots(existing, planned, [...manual, ...closed]);
 
         if (diff.remove.length > 0) {
           await tx.availabilitySlot.deleteMany({ where: { id: { in: diff.remove } } });

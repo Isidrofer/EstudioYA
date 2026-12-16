@@ -1,9 +1,9 @@
-# Reservas (BE-04). Extensión "REST Client" de VS Code.
+# Reservas (BE-04) y pago por transferencia (BE-08). Extensión "REST Client" de VS Code.
 #
 # ANTES: un profesor aprobado, con alias y titular cargados y con agenda semanal (perfil-profesor.http
 # y agenda-semanal.http). Los horarios reservables salen de GET /teachers/:id/availability.
 # Acá se actúa como ALUMNO (paso 1) y después como PROFESOR (paso 7). Cada bloque usa la cookie de la
-# última sesión iniciada. El aviso de pago, la confirmación y el rechazo son de BE-08.
+# última sesión iniciada. El aviso de pago, la confirmación, el rechazo y la devolución (BE-08) van al final.
 
 @baseUrl = http://localhost:4000/api/v1
 
@@ -72,3 +72,43 @@ Content-Type: application/json
 X-Requested-With: estudioya
 
 { "reason": "Me surgió un examen ese día, perdón." }
+
+# ───────────── Pago por transferencia (BE-08) ─────────────
+# Reservá de nuevo con el paso 3 (sin cancelar) y volvé a iniciar sesión como alumna (paso 1b).
+
+### 10. Alumno: "ya transferí" sin comprobante → PAYMENT_REPORTED
+POST {{baseUrl}}/bookings/{{reserva.response.body.id}}/payment-report
+X-Requested-With: estudioya
+
+### 11. Alumno: "ya transferí" con comprobante (PDF, JPG o PNG, hasta 5 MB). Si ya avisó, reemplaza el comprobante
+POST {{baseUrl}}/bookings/{{reserva.response.body.id}}/payment-report
+X-Requested-With: estudioya
+Content-Type: multipart/form-data; boundary=----EstudioYA
+
+------EstudioYA
+Content-Disposition: form-data; name="file"; filename="comprobante.pdf"
+Content-Type: application/pdf
+
+< ./regular.pdf
+------EstudioYA--
+
+### 12. Profesor: login (paso 7) y ver la reserva: canConfirm, canReject y paymentProof
+GET {{baseUrl}}/bookings/{{reserva.response.body.id}}
+
+### 13. Profesor: descargar el comprobante (también lo puede bajar un admin)
+GET {{baseUrl}}/bookings/{{reserva.response.body.id}}/payment-proof
+
+### 14. Profesor: confirmar que recibió el pago → CONFIRMED (el alumno pasa a ver el link)
+POST {{baseUrl}}/bookings/{{reserva.response.body.id}}/confirm
+X-Requested-With: estudioya
+
+### 14b. Profesor: o rechazar porque no le llegó la transferencia → REJECTED (libera el lugar)
+POST {{baseUrl}}/bookings/{{reserva.response.body.id}}/reject
+Content-Type: application/json
+X-Requested-With: estudioya
+
+{ "reason": "No me llegó ninguna transferencia con ese nombre." }
+
+### 15. Profesor: marcar la devolución como hecha (solo en una reserva CANCELLED con refundDue, ej. después del paso 9)
+POST {{baseUrl}}/bookings/REEMPLAZAR-ID-RESERVA/refund-done
+X-Requested-With: estudioya

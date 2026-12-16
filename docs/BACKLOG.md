@@ -13,7 +13,8 @@
 - Catálogo: facultades y materias (con datos de ejemplo).
 - Alta de profesores: solicitud con materias y precios, subida de certificados y revisión del admin (aprobar/rechazar).
 - Agenda semanal del profesor (BE-01) y horarios reservables generados a partir de ella (BE-02): `/teachers/me/weekly-availability`, job diario y consulta pública `GET /teachers/:teacherId/availability`.
-- Reservas (BE-04): reservar, ver mis reservas (como alumno o profesor), detalle y cancelación según BR-13 en `/bookings`. Falta el aviso y la confirmación del pago (BE-08).
+- Reservas (BE-04): reservar, ver mis reservas (como alumno o profesor), detalle y cancelación según BR-13 en `/bookings`.
+- Pago por transferencia (BE-08): "ya transferí" con comprobante, confirmar, rechazar y marcar devolución hecha en `/bookings/:id/…`, y un job cada minuto que vence reservas, recuerda al profesor, cancela las no confirmadas al inicio (BR-12) y las grupales sin mínimo (BR-13). Los emails llegan con BE-05/BE-06.
 - Búsqueda de profesores (BE-03): `GET /teachers` con filtros, orden y paginación, y perfil público `GET /teachers/:teacherId`.
 - Soporte (BE-11): FAQ pública, formulario de contacto y su gestión desde el admin.
 - Frontend (FE-01, FE-02): base visual, layout y página de inicio; cliente de la API (`apps/web/src/lib/api.ts`), TanStack Query y hook `useSession()`.
@@ -204,7 +205,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | BE-04 | ✅ **Reservas:** `POST /bookings` (lock del profesor + bloqueo del horario) devuelve monto, `paymentDueAt` y alias y titular del profesor; `GET /bookings` (como alumno o profesor, próximas o pasadas), `GET /bookings/:id` y `POST /bookings/:id/cancel` según BR-13 (marca `refundDue`). Las pendientes vencidas dejan de ocupar lugar al momento. Prueba manual: `apps/api/requests/reservas.http` | P1 | L | BE-02, BE-17 |
 | BE-05 | **Mensajería:** módulo RabbitMQ (exchange, colas, reintentos y dead-letter) y publicador del patrón *outbox* (ya se escriben eventos `teacher.approved` y `teacher.rejected` que nadie publica todavía) | P1 | L | — |
 | BE-06 | **Emails** (Mailpit en desarrollo): aprobación/rechazo de profesor; reserva creada (al profesor), pago informado, confirmada, rechazada, cancelada y recordatorio de clase; avisos de suscripción (SUB-05) | P1 | M | BE-05 |
-| BE-08 | **Datos de cobro y confirmación de pagos por transferencia:** `GET/PUT /teachers/me/payment-info` (alias y titular, obligatorios para recibir reservas); `POST /bookings/:id/payment-report` (comprobante opcional, `multipart/form-data`); `GET /bookings/:id/payment-proof` (profesor de la reserva y admin); `POST /bookings/:id/confirm`, `POST /bookings/:id/reject` y `POST /bookings/:id/refund-done`; jobs de vencimiento (`PENDING_PAYMENT` → `EXPIRED`), recordatorios al profesor y cancelación al inicio si no confirmó (BR-12); eventos en el outbox | P1 | L | BE-04, BE-05 |
+| BE-08 | ✅ **Datos de cobro y confirmación de pagos por transferencia:** `GET/PUT /teachers/me/payment-info` (ya estaba con BE-13); `POST /bookings/:id/payment-report` (comprobante opcional, `multipart/form-data`); `GET /bookings/:id/payment-proof` (profesor de la reserva y admin); `POST /bookings/:id/confirm`, `POST /bookings/:id/reject` y `POST /bookings/:id/refund-done`; job cada minuto con vencimiento (`PENDING_PAYMENT` → `EXPIRED`), recordatorio al profesor a las 24 h, cancelación al inicio si no confirmó (BR-12) y cancelación de grupales sin mínimo (BR-13); eventos en el outbox (los emails los manda BE-06). Prueba manual: `apps/api/requests/reservas.http` | P1 | L | BE-04, BE-05 |
 | BE-09 | **Reseñas y ranking:** `POST /bookings/:id/review` (solo clases completadas), recálculo de puntaje, horas, tasa de cancelación y **tasa de pagos rechazados o sin confirmar** según BR-10 | P2 | M | BE-04, BE-05 |
 | BE-10 | **Chat:** conversaciones, mensajes, WebSocket, filtro de insultos, reportes de mensajes. No se bloquean datos de contacto (BR-14) | P2 | L | BE-04 |
 | BE-11 | ✅ **Soporte:** `GET /faq`, `POST /support/tickets`, gestión en admin (`/admin/faq`, `/admin/support/tickets`) | P1 | M | — |
@@ -266,8 +267,8 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 
 ## 11. Orden sugerido
 
-1. **Hecho:** PM-01, PM-02, PM-09, BE-13, BE-15 (salvo los tests de reservas y beneficios, que se suman con BE-04/BE-08 y SUB-04), BE-17, FE-07 y FE-20. Decisiones D-01 a D-14 resueltas, salvo D-10, D-05 y D-06 (en pausa).
-2. **Etapa 1 · Reservas con transferencia:** BE-01, BE-02 → BE-04 → BE-08 → FE-10, FE-19. En paralelo: FE-05, FE-06, FE-08, FE-21, BE-05, BE-06.
+1. **Hecho:** PM-01, PM-02, PM-09, BE-01, BE-02, BE-04, BE-08, BE-13, BE-15 (salvo los tests de beneficios, que se suman con SUB-04), BE-17, FE-05, FE-06, FE-07 y FE-20. Decisiones D-01 a D-14 resueltas, salvo D-10, D-05 y D-06 (en pausa).
+2. **Etapa 1 · Reservas con transferencia:** ~~BE-01, BE-02 → BE-04 → BE-08~~ → FE-10, FE-19. En paralelo: FE-05, FE-06, FE-08, FE-21, BE-05, BE-06.
 3. **Etapa 2 · Suscripciones** (sin vender todavía): SUB-01 → SUB-02 → SUB-03, SUB-04, SUB-05 → FE-16, FE-17.
 4. **Etapa 3 · Contenido:** CNT-01 → CNT-02, CNT-03 → FE-18; PM-08 y CNT-04 → **se abre la venta de Plus**.
 5. **Etapa 4 · Comunidad:** BE-09, FE-12 (reseñas y ranking) → BE-10, FE-11 (chat) → SUB-07 → **se abre la venta de Pro**.
