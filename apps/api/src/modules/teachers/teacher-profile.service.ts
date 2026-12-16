@@ -46,7 +46,7 @@ const ownSelect = {
   },
 } satisfies Prisma.TeacherProfileSelect;
 
-type OwnProfile = Prisma.TeacherProfileGetPayload<{ select: typeof ownSelect }>;
+export type OwnProfile = Prisma.TeacherProfileGetPayload<{ select: typeof ownSelect }>;
 
 const NOT_A_TEACHER = 'No tenés un perfil de profesor aprobado. Para serlo, completá tu solicitud.';
 
@@ -111,6 +111,24 @@ export class TeacherProfileService {
     const errors = validateOfferPrices(input);
     if (errors.length > 0) throw priceOutOfRange(errors);
 
+    // Si deja de ofrecer un tipo de clase que usa su agenda semanal, primero tiene que cambiarla (BE-01).
+    const dropped = [
+      ...(input.individualPriceCents === undefined ? (['INDIVIDUAL'] as const) : []),
+      ...(input.groupPriceCents === undefined ? (['GROUP'] as const) : []),
+    ];
+    if (dropped.length > 0) {
+      const used = await this.prisma.weeklyAvailability.count({
+        where: { teacherProfileId: profile.id, subjectId, classType: { in: [...dropped] } },
+      });
+      if (used > 0) {
+        throw conflict(
+          `Tu agenda semanal tiene ${used} bloque(s) de esta materia para clases ${dropped
+            .map((t) => (t === 'INDIVIDUAL' ? 'individuales' : 'grupales'))
+            .join(' y ')}. Cambialos o borralos antes de dejar de ofrecerlas.`,
+        );
+      }
+    }
+
     const prices = {
       individualPriceCents: input.individualPriceCents ?? null,
       groupPriceCents: input.groupPriceCents ?? null,
@@ -123,7 +141,7 @@ export class TeacherProfileService {
     return this.getMine(userId);
   }
 
-  /** Deja de dictar una materia. Tiene que quedar al menos una y no puede tener horarios abiertos. */
+  /** Deja de dictar una materia. Tiene que quedar al menos una, sin horarios abiertos ni bloques en la agenda semanal. */
   async removeSubject(userId: string, subjectId: string): Promise<TeacherOwnProfileDto> {
     const profile = await this.load(userId, 'write');
     if (!profile.subjects.some((s) => s.subjectId === subjectId)) {
@@ -143,6 +161,14 @@ export class TeacherProfileService {
     if (openSlots > 0) {
       throw conflict(
         `Tenés ${openSlots} horario(s) publicados de esta materia. Cancelalos antes de dejar de dictarla.`,
+      );
+    }
+    const weeklyBlocks = await this.prisma.weeklyAvailability.count({
+      where: { teacherProfileId: profile.id, subjectId },
+    });
+    if (weeklyBlocks > 0) {
+      throw conflict(
+        `Tu agenda semanal tiene ${weeklyBlocks} bloque(s) de esta materia. Cambialos o borralos antes de dejar de dictarla.`,
       );
     }
     await this.prisma.teacherSubject.delete({
@@ -227,6 +253,14 @@ export class TeacherProfileService {
   }
 
   // ───────────── helpers ─────────────
+
+  /**
+   * Perfil propio para otros módulos (agenda semanal, BE-01), con las mismas reglas de acceso:
+   * `read` admite SUSPENDED; `write` exige APPROVED.
+   */
+  requireProfile(userId: string, mode: 'read' | 'write'): Promise<OwnProfile> {
+    return this.load(userId, mode);
+  }
 
   private async load(userId: string, mode: 'read' | 'write'): Promise<OwnProfile> {
     const profile = await this.prisma.teacherProfile.findUnique({

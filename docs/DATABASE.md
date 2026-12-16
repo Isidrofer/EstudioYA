@@ -22,6 +22,8 @@ erDiagram
   faculties ||--o{ teacher_profiles : "origen"
   teacher_profiles ||--o{ teacher_subjects : dicta
   subjects ||--o{ teacher_subjects : ""
+  teacher_profiles ||--o{ weekly_availability : "agenda semanal"
+  subjects ||--o{ weekly_availability : ""
   teacher_profiles ||--o{ availability_slots : publica
   subjects ||--o{ availability_slots : ""
   availability_slots ||--o{ bookings : recibe
@@ -44,7 +46,9 @@ Tablas independientes: `faqs`, `platform_settings`, `webhook_events`, `outbox_ev
 | Un profesor no puede tener dos slots abiertos solapados | `EXCLUDE USING gist` sobre `(teacherProfileId, tstzrange(startsAt, endsAt))` |
 | Un alumno no puede tener dos reservas activas solapadas | `EXCLUDE USING gist` sobre `(studentId, tstzrange(startsAt, endsAt))` para estados `PENDING_PAYMENT`/`PAYMENT_REPORTED`/`CONFIRMED` |
 | Un alumno no reserva dos veces el mismo slot | Índice único parcial `(slotId, studentId)` para estados activos y `COMPLETED` |
-| Clase individual ⇒ cupo 1; `max ≥ min ≥ 1` | `CHECK` en `availability_slots` |
+| Clase individual ⇒ cupo 1; `max ≥ min ≥ 1` | `CHECK` en `availability_slots` y en `weekly_availability` |
+| Un profesor no puede tener dos bloques de su agenda semanal que se solapen el mismo día | `EXCLUDE USING gist` sobre `(teacherProfileId, weekday, int4range(startMinute, endMinute))` (`weekly_availability_no_overlap`) |
+| Bloque de agenda: día 1–7; horas en múltiplos de 30 min dentro del día; largo múltiplo de la duración de la clase (60, 90 o 120); link de videollamada `https://` obligatorio (todas las clases son virtuales, BR-24) | `CHECK` `weekly_availability_weekday`, `_time_range`, `_duration` y `_meeting_url` |
 | Importe de la reserva `>= 0` | `CHECK bookings_amount_non_negative` |
 | Una reserva `REJECTED` tiene `rejectedAt` y `rejectionReason` | `CHECK bookings_rejection_has_reason` |
 | Comprobante: clave, tipo y tamaño juntos o ninguno; tamaño de 1 byte a 5 MB | `CHECK bookings_receipt_complete` |
@@ -63,6 +67,10 @@ La base no puede contar cupos por sí sola. Al reservar se hace, dentro de **una
 3. Insertar la reserva en `PENDING_PAYMENT` con `paymentDueAt` según BR-06 (`BOOKING_PAYMENT_WINDOW_MINUTES` = 10 min, nunca después de 2 h antes del inicio).
 
 Una reserva `PENDING_PAYMENT` vencida pasa a `EXPIRED` por el job `bookings.expire` y libera el cupo. `PAYMENT_REPORTED` no vence: espera la confirmación del profesor (BR-12).
+
+## Agenda semanal (BE-01)
+
+`weekly_availability` guarda la **semana tipo** del profesor (D-07): cada fila es un bloque con día (`weekday`, 1 = lunes … 7 = domingo), inicio y fin en **minutos desde las 00:00 en hora de Argentina** (`startMinute`, `endMinute`; 18:00 = 1080, fin hasta 1440 = 24:00), una materia, un tipo de clase, la duración de cada clase (`classDurationMinutes`), los cupos y el link de videollamada (`meetingUrl`, obligatorio: todas las clases son virtuales, BR-24). No guarda precio: al generar los horarios, BE-02 copia el precio vigente de `teacher_subjects` en cada `availability_slots.priceCents`. BE-02 parte cada bloque en clases seguidas (ej. 18:00–21:00 con clases de 90 min → 18:00–19:30 y 19:30–21:00) y convierte las horas a UTC (BR-16).
 
 ## Estados
 
@@ -115,6 +123,7 @@ Ver [CONTRIBUTING.md](../CONTRIBUTING.md#migraciones-de-base-de-datos). Procedim
 | `add_teacher_application_flow` | 2026-11-18 | `TeacherStatus.DRAFT`; `DocumentKind.APPROVED_SUBJECTS_CERTIFICATE`; `teacher_profiles.status` sin valor por defecto; `verification_documents` suma `originalName`, `mimeType` y `sizeBytes` |
 | `direct_transfer_payments` | 2026-12-15 | BE-17 ([ADR 0003](adr/0003-pago-directo-y-suscripciones.md)). `bookings`: sin `commissionBps`, `commissionCents` ni `teacherNetCents`; `holdExpiresAt` → `paymentDueAt`; nuevas `paymentReportedAt`, `paymentReceiptKey`/`MimeType`/`SizeBytes`, `confirmedAt`, `rejectedAt`, `rejectionReason`, `refundDue`, `refundDoneAt`. `BookingStatus` suma `PAYMENT_REPORTED` y `REJECTED` (el tipo se recrea). `teacher_profiles`: sin campos de Mercado Pago, nuevas `paymentAlias` y `paymentHolderName`. Se eliminan `payments`, `payouts`, `PaymentStatus` y `PayoutStatus`. Restricciones de `bookings` recreadas (ver tabla de arriba). Escrita a mano: los datos de comisión y de Mercado Pago se pierden (no había datos reales) |
 | `teacher_profile_management` | 2026-12-15 | BE-13. `teacher_profiles`: `avatarUrl` → `avatarKey` (clave en el almacenamiento; nunca tuvo datos), nueva `acceptsPostClassQuestions` (`false` por defecto) y `CHECK` de formato del alias y de alias + titular juntos |
+| `weekly_availability` | 2026-12-16 | BE-01. Tabla `weekly_availability` (agenda semanal del profesor) con sus `CHECK` y la restricción `EXCLUDE` contra bloques solapados del mismo día. Solo clases virtuales (BR-24): se quitan `modality` y `location` de `availability_slots` y el enum `Modality` |
 
 **Datos de prueba:** `npm run db:seed` carga facultades y materias de ejemplo (`apps/api/prisma/seed.ts`). Es idempotente (upsert por `slug`). Hay que reemplazar el contenido por el de la universidad real antes de lanzar.
 
