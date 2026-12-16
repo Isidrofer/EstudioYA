@@ -39,7 +39,7 @@ export const SCREENS = [
     href: "/mockups/agenda",
     title: "Agenda del profesor",
     description: "Grilla semanal que genera los horarios de las próximas 4 semanas.",
-    task: "FE-09 (⛔ D-07)",
+    task: "FE-09",
     who: "Profesor",
   },
   {
@@ -59,7 +59,7 @@ export const SCREENS = [
   {
     href: "/mockups/planes",
     title: "Planes",
-    description: "Comparación Gratis, Plus y Pro, con precios de ejemplo y botón para suscribirse.",
+    description: "Comparación Gratis, Plus y Pro, con sus precios y botón para suscribirse.",
     task: "FE-16",
     who: "Alumno (público)",
   },

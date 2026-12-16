@@ -121,7 +121,7 @@ Para revisar solicitudes de profesores hace falta un usuario `ADMIN`. En desarro
 
 ## Probar la API a mano
 
-Instalar en VS Code la extensión **REST Client** (`humao.rest-client`), abrir los archivos de [`apps/api/requests/`](apps/api/requests/) (`auth-y-catalogo.http`, `profesores-y-admin.http`, `perfil-profesor.http` y `faq-y-soporte.http`) con la API corriendo y hacer clic en *Send Request* sobre cada bloque. Toda ruta que modifica datos necesita el header `X-Requested-With: estudioya` (ya incluido en los ejemplos).
+Instalar en VS Code la extensión **REST Client** (`humao.rest-client`), abrir los archivos de [`apps/api/requests/`](apps/api/requests/) (`auth-y-catalogo.http`, `profesores-y-admin.http`, `perfil-profesor.http`, `agenda-semanal.http` y `faq-y-soporte.http`) con la API corriendo y hacer clic en *Send Request* sobre cada bloque. Toda ruta que modifica datos necesita el header `X-Requested-With: estudioya` (ya incluido en los ejemplos).
 
 ## Roadmap
 
@@ -132,7 +132,8 @@ Instalar en VS Code la extensión **REST Client** (`humao.rest-client`), abrir l
   - [x] Backend: conexión a la base, datos de prueba, registro/login/logout/refresh/me, catálogo de facultades y materias
   - [x] Backend: solicitud de alta de profesor (datos, materias con precios, certificados) y revisión manual del admin
   - [x] Backend: FAQ pública y formulario de contacto (tickets de soporte), con su gestión desde el admin
-  - [ ] Backend: disponibilidad semanal del profesor y generación de horarios reservables
+  - [x] Backend: agenda semanal del profesor (BE-01)
+  - [ ] Backend: generación de horarios reservables a partir de la agenda (BE-02)
   - [x] Backend: perfil público y búsqueda de profesores con filtros
   - [x] Backend: gestión del perfil del profesor aprobado (bio, consultas posclase, materias y precios, datos de cobro y foto) — BE-13
   - [x] Backend: quitar la comisión del 35 % del código y la base, y preparar el esquema para pagos por transferencia (BE-17)
@@ -166,6 +167,8 @@ Ver [CONTRIBUTING.md](CONTRIBUTING.md). El trabajo pendiente, con prioridades y 
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-16 | BE-01 · Agenda semanal del profesor. Nueva tabla `weekly_availability` (migración `weekly_availability`) con la semana tipo: cada bloque tiene día, horario en hora de Argentina, una materia, un tipo de clase, la duración de cada clase (60, 90 o 120 min), cupos y link de videollamada (D-03). Solo clases virtuales (BR-24): se quitaron la modalidad presencial y el lugar también de `availability_slots`. Endpoints `GET/PUT/POST /teachers/me/weekly-availability` y `PUT/DELETE /teachers/me/weekly-availability/:blockId`; la base impide bloques solapados el mismo día. Validación compartida en `weeklyAvailabilityBlockSchema` / `weeklyAvailabilitySchema` (`packages/shared`), con tests. Ya no se puede quitar una materia o un precio que use la agenda. Prueba manual: `apps/api/requests/agenda-semanal.http`. Los horarios reservables se generan en BE-02 |
+| 2026-12-16 | **Decisiones de producto.** D-03: videollamada por link externo que pega el profesor. D-07: agenda con grilla semanal (se desbloquean BE-01, BE-02 y FE-09). D-09: Plus $15.000 y Pro $30.000 por mes (⚠️ no cumple el principio 4 de PLANES; queda para revisar). D-11, D-12 y D-13: se aprueban las propuestas de PLANES (contenido de equipo + profesores, reglas del chat posclase, Pase Examen y prueba gratis si SUB-01 confirma que son viables). D-14: anuncios con Google AdSense desde la etapa 6, solo plan Gratis y con consentimiento de cookies. En pausa: D-10 (beneficios de los planes) y D-05/D-06 (contador y abogado). Actualizados BACKLOG (también el orden sugerido y la sugerencia de reparto, que habían quedado desactualizados), PLANES, ARCHITECTURE, MOCKUPS y los precios de los mockups |
 | 2026-12-15 | PM-02 · Reglas "por confirmar" cerradas (D-02 resuelta): se aprueban BR-04 (el precio grupal por alumno es menor que el individual, ya validado), BR-09 (la reserva pasa a `COMPLETED` al terminar el horario si no hay reclamo abierto) y BR-14 (el chat **no** bloquea teléfonos, emails ni links, porque sin comisión ya no hace falta; se mantienen el filtro de insultos y los reportes). BE-04 y BE-10 ya no dependen de D-02. Mockup `/mockups/chat` actualizado. Sin cambios en la API ni en la base |
 | 2026-12-15 | PM-02 · Plazos de la reserva confirmados (D-02): el alumno tiene **10 minutos** para transferir y avisar (BR-06, antes 60 min propuestos; `BOOKING_PAYMENT_WINDOW_MINUTES` = 10) y el profesor **24 h** para confirmar el pago (BR-12, sin cambios). La política de cancelación y devolución (BR-13) se confirma tal como estaba. Siguen abiertas BR-04, BR-09 y BR-14. Mockups `/mockups/reservar` y `/mockups/cobros` actualizados. Sin cambios en la API ni en la base |
 | 2026-12-15 | PM-01 · Rango de precios definitivo (D-01): clase **individual $12.500 a $25.000 por hora** (antes $8.000–$25.000) y **grupal $8.000 a $15.000 por hora por alumno** (antes $4.000–$15.000). Cambia `PRICE_RANGE_CENTS` en `packages/shared`, así que lo validan igual la API (`422 PRICE_OUT_OF_RANGE`) y el asistente "Quiero ser profesor". Ejemplos de mockups y de `apps/api/requests/` ajustados a los mínimos nuevos. Los precios ya guardados no se modifican. Sin cambios en la base |

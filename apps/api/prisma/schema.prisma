@@ -55,11 +55,6 @@ enum ClassType {
   GROUP
 }
 
-enum Modality {
-  ONLINE
-  IN_PERSON
-}
-
 enum SlotStatus {
   OPEN
   CANCELLED
@@ -170,6 +165,7 @@ model Subject {
   faculty         Faculty          @relation(fields: [facultyId], references: [id])
   teacherSubjects TeacherSubject[]
   slots           AvailabilitySlot[]
+  weeklyBlocks    WeeklyAvailability[]
 
   @@unique([facultyId, name])
   @@map("subjects")
@@ -222,6 +218,7 @@ model TeacherProfile {
   subjects  TeacherSubject[]
   slots     AvailabilitySlot[]
   reviews   Review[]
+  weeklyAvailability WeeklyAvailability[]
 
   @@index([status, rankingScore(sort: Desc)])
   @@map("teacher_profiles")
@@ -264,20 +261,50 @@ model TeacherSubject {
 
 // ───────────────────────────── Agenda y reservas ─────────────────────────────
 
+/// Agenda semanal del profesor (BE-01, D-07): bloques de una "semana tipo". A partir de ellos,
+/// BE-02 genera los `availability_slots` reservables de las próximas 4 semanas.
+/// Horas en hora de Argentina (America/Argentina/Buenos_Aires), en minutos desde las 00:00.
+/// Restricciones extra (CHECK y EXCLUDE contra bloques solapados) en la migración `weekly_availability`.
+model WeeklyAvailability {
+  id                   String    @id @default(uuid()) @db.Uuid
+  teacherProfileId     String    @db.Uuid
+  /// 1 = lunes … 7 = domingo (ISO 8601).
+  weekday              Int
+  /// Minutos desde las 00:00 (hora de Argentina), múltiplos de 30. Ej: 18:00 = 1080.
+  startMinute          Int
+  /// Hasta 1440 (24:00). Lo que dura el bloque es múltiplo de classDurationMinutes.
+  endMinute            Int
+  subjectId            String    @db.Uuid
+  classType            ClassType
+  /// Duración de cada clase: BE-02 parte el bloque en clases seguidas de este largo (60, 90 o 120).
+  classDurationMinutes Int
+  minStudents          Int       @default(1)
+  maxStudents          Int       @default(1)
+  /// Link de videollamada que pega el profesor (D-03). Todas las clases son virtuales (BR-24).
+  meetingUrl           String
+  createdAt            DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
+
+  teacher TeacherProfile @relation(fields: [teacherProfileId], references: [id], onDelete: Cascade)
+  subject Subject        @relation(fields: [subjectId], references: [id])
+
+  @@index([teacherProfileId, weekday, startMinute])
+  @@index([subjectId])
+  @@map("weekly_availability")
+}
+
 model AvailabilitySlot {
   id               String     @id @default(uuid()) @db.Uuid
   teacherProfileId String     @db.Uuid
   subjectId        String     @db.Uuid
   classType        ClassType
-  modality         Modality
   startsAt         DateTime   @db.Timestamptz(3)
   endsAt           DateTime   @db.Timestamptz(3)
   /// Precio por hora por alumno, copiado al crear el slot (los cambios de precio no lo afectan).
   priceCents       Int
   minStudents      Int        @default(1)
   maxStudents      Int        @default(1)
-  meetingUrl       String? // clases online
-  location         String? // clases presenciales
+  meetingUrl       String? // link de videollamada; todas las clases son virtuales (BR-24)
   status           SlotStatus @default(OPEN)
   createdAt        DateTime   @default(now()) @db.Timestamptz(3)
 

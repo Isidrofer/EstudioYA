@@ -1,7 +1,7 @@
 # Backlog de EstudioYA
 
 > Lista de trabajo para el equipo. Cualquiera puede tomar tareas **sin esperar** a que otra persona esté conectada.
-> Última actualización: 2026-12-15 · Antes de empezar leer: [README](../README.md) → [ARCHITECTURE](ARCHITECTURE.md) → [DATABASE](DATABASE.md) → [PLANES](PLANES.md).
+> Última actualización: 2026-12-16 · Antes de empezar leer: [README](../README.md) → [ARCHITECTURE](ARCHITECTURE.md) → [DATABASE](DATABASE.md) → [PLANES](PLANES.md).
 
 ## 1. Estado actual
 
@@ -12,6 +12,7 @@
 - Auth: registro, login, logout, refresh, `GET /auth/me`, guards de sesión y roles.
 - Catálogo: facultades y materias (con datos de ejemplo).
 - Alta de profesores: solicitud con materias y precios, subida de certificados y revisión del admin (aprobar/rechazar).
+- Agenda semanal del profesor (BE-01): bloques de una semana tipo (materia, tipo de clase, duración, cupos y link) en `/teachers/me/weekly-availability`. Falta generar los horarios reservables (BE-02).
 - Búsqueda de profesores (BE-03): `GET /teachers` con filtros, orden y paginación, y perfil público `GET /teachers/:teacherId`.
 - Soporte (BE-11): FAQ pública, formulario de contacto y su gestión desde el admin.
 - Frontend (FE-01, FE-02): base visual, layout y página de inicio; cliente de la API (`apps/web/src/lib/api.ts`), TanStack Query y hook `useSession()`.
@@ -23,6 +24,9 @@
 - Spike de pagos (BE-07): cerrado. Su decisión fue reemplazada por ADR 0003; lo aprendido sobre webhooks y firma se reutiliza en SUB-01.
 - Nuevo modelo de pagos y planes aprobado (PM-09): ADR 0003 y PLANES mergeados.
 - Frontend (FE-20): mockups actualizados al pago por transferencia (reserva, "Mis reservas") y nuevas pantallas de cobros del profesor, planes, "Mi plan" y biblioteca (ver [MOCKUPS](MOCKUPS.md)).
+- Tests automáticos con Vitest en `packages/shared` y `apps/api`, ejecutados en el CI (BE-15).
+- Rango de precios definitivo y reglas confirmadas (PM-01, PM-02).
+- Decisiones de producto (2026-12-16): videollamada por link externo (D-03), agenda con grilla semanal (D-07), precios de Plus y Pro (D-09), contenido (D-11), chat posclase (D-12), Pase Examen y prueba gratis (D-13) y anuncios con Google (D-14). En pausa: D-10, D-05 y D-06.
 - Perfil del profesor aprobado (BE-13): `GET/PATCH /teachers/me` (bio y consultas posclase), materias y precios, datos de cobro (alias y titular) y foto de perfil pública sin metadatos. Ver `apps/api/requests/perfil-profesor.http`.
 - Base preparada para pagos por transferencia (BE-17): sin comisión en el código ni en la base, estados `PAYMENT_REPORTED` y `REJECTED`, alias y titular del profesor, `paymentAliasSchema` y `BOOKING_STATUSES` en `packages/shared`.
 
@@ -58,28 +62,30 @@
 - **Rango de precios:** hoy es provisorio y está hardcodeado en `packages/shared/src/teacher-rules.ts`.
 - **Windows:** el proyecto va fuera de OneDrive; PostgreSQL usa el puerto **5433** en tu máquina. Ver "Solución de problemas" en el README.
 
-## 4. Decisiones pendientes del equipo (bloquean tareas)
+## 4. Decisiones del equipo
+
+> Actualizado el 2026-12-16: quedan **en pausa** D-10 (beneficios de los planes) y D-05/D-06 (contador y abogado). El resto está resuelto.
 
 | ID | Decisión | Propuesta actual | Bloquea |
 |---|---|---|---|
 | D-01 | ✅ Rango de precios por hora definitivo | **Resuelta:** individual $12.500–$25.000; grupal $8.000–$15.000 por alumno | BE-12 |
 | D-02 | ✅ Reglas "por confirmar" de `ARCHITECTURE.md` §5, **todas resueltas:** plazo para transferir (BR-06, **10 min**), plazo del profesor para confirmar (BR-12, **24 h**), cancelación y devolución (BR-13, se mantiene), grupal menor que individual (BR-04, se mantiene), paso a `COMPLETED` (BR-09, se mantiene) y chat sin bloqueo de datos de contacto (BR-14) | Las del documento y [ADR 0003 §3](adr/0003-pago-directo-y-suscripciones.md#3-flujo-de-reserva-y-pago-de-una-clase) | BE-04, BE-08, BE-10 |
-| D-03 | Videollamada | Link externo que pega el profesor | BE-01 |
-| D-07 | **Agenda del profesor:** grilla semanal que genera horarios de las próximas 4 semanas (propuesta) vs. cargar cada horario a mano | Grilla semanal | BE-01, BE-02, FE-09 |
-| D-09 | Precio de Plus y Pro | Menos que media hora (Plus) y que una hora (Pro) de clase al precio mínimo; validar con encuesta ([PLANES §3](PLANES.md#3-cómo-se-compra)) | SUB-02, PM-07 |
-| D-10 | Beneficios exactos de cada plan al lanzar | Tabla de [PLANES §2](PLANES.md#2-los-tres-planes) | SUB-02, FE-16 |
-| D-11 | De dónde sale el contenido y reglas de derechos | Equipo + profesores con revisión del admin ([PLANES §7](PLANES.md#7-contenido-de-dónde-sale)) | CNT-01, PM-08 |
-| D-12 | Reglas del chat posclase | Opt-in del profesor, 7 días, 3 consultas por clase ([PLANES §4](PLANES.md#4-chat-posclase-pro)) | SUB-07 |
-| D-13 | Pase Examen (30 días, pago único) y prueba gratis de 7 días | Ambas, si SUB-01 confirma que son viables | SUB-02, SUB-03 |
-| D-14 | Anuncios: cuándo, con quién y dónde | No antes de la etapa 6; solo plan Gratis ([PLANES §6](PLANES.md#6-anuncios-futuro)) | ADS-01 |
-| D-05 / D-06 | Fiscal (contador) y legal (abogado): facturación de suscripciones, términos, privacidad, botones de baja y de arrepentimiento | Consultar a profesionales ([ADR 0003 §7](adr/0003-pago-directo-y-suscripciones.md#7-implicancias-legales-y-fiscales-para-pm-03)) | Lanzamiento, venta de planes |
+| D-03 | ✅ Videollamada | **Resuelta (2026-12-16):** por ahora, link externo que pega el profesor (Meet, Zoom, Jitsi, etc.) | — |
+| D-07 | ✅ **Agenda del profesor** | **Resuelta (2026-12-16):** grilla semanal que genera los horarios de las próximas 4 semanas | — |
+| D-09 | ✅ Precio de Plus y Pro | **Resuelta (2026-12-16):** Plus **$15.000** y Pro **$30.000** por mes. ⚠️ Con estos precios no se cumple el principio 4 de [PLANES](PLANES.md#1-principios) ("cada plan vale menos que una clase"): revisarlo | — |
+| D-10 | ⏸️ Beneficios exactos de cada plan al lanzar | **En pausa (2026-12-16):** todavía no está claro qué beneficios poner. Referencia: tabla de [PLANES §2](PLANES.md#2-los-tres-planes) | SUB-02, FE-16 |
+| D-11 | ✅ De dónde sale el contenido y reglas de derechos | **Resuelta (2026-12-16):** equipo + profesores, con revisión del admin ([PLANES §7](PLANES.md#7-contenido-de-dónde-sale)) | — |
+| D-12 | ✅ Reglas del chat posclase | **Resuelta (2026-12-16):** opt-in del profesor, 7 días, 3 consultas por clase ([PLANES §4](PLANES.md#4-chat-posclase-pro)) | — |
+| D-13 | ✅ Pase Examen (30 días, pago único) y prueba gratis de 7 días | **Resuelta (2026-12-16):** ambas, si SUB-01 confirma que son viables con Mercado Pago | SUB-01 (confirmar viabilidad) |
+| D-14 | ✅ Anuncios: cuándo, con quién y dónde | **Resuelta (2026-12-16):** no antes de la etapa 6, solo plan Gratis y en las posiciones de [PLANES §6](PLANES.md#6-anuncios-futuro). Proveedor: **Google** (AdSense); exige consentimiento de cookies (PM-03) | — |
+| D-05 / D-06 | ⏸️ Fiscal (contador) y legal (abogado): facturación de suscripciones, términos, privacidad, botones de baja y de arrepentimiento, consentimiento de cookies para los anuncios | **En pausa (2026-12-16).** Siguen siendo necesarias antes de lanzar ([ADR 0003 §7](adr/0003-pago-directo-y-suscripciones.md#7-implicancias-legales-y-fiscales-para-pm-03)) | Lanzamiento, venta de planes, anuncios |
 | ~~D-08~~ | ~~Neto del profesor con split~~ | **Obsoleta:** no hay comisión (ADR 0003) | — |
 
 ---
 
 ## 5. Listo para tomar ahora (P0)
 
-Estas tareas **no dependen de nadie más**. Sugerencia de reparto: una persona en BE-15, y las otras en PM-01 y PM-02 y en lo que se pueda adelantar de la Etapa 1 (§11).
+Todas las tareas P0 están hechas. Con D-03 y D-07 resueltas se desbloquea la **Etapa 1** (§11). Sugerencia de reparto: una persona en la agenda (BE-01 → BE-02), otra en mensajería y emails (BE-05 → BE-06), y la tercera en frontend (FE-05, FE-06, FE-21).
 
 ### ✅ FE-01 · Base visual del frontend · P0 · M
 - [x] Configurar Tailwind CSS y una librería de componentes (propuesta: shadcn/ui), tipografía y paleta de colores.
@@ -113,7 +119,7 @@ Estas tareas **no dependen de nadie más**. Sugerencia de reparto: una persona e
 - [x] Pantallas: buscar profesores, perfil, confirmar y pagar, mis reservas (con reseña), asistente "Quiero ser profesor" (con pantalla de estado), agenda del profesor, chat y panel de admin.
 - [x] Versión celular y escritorio; notas de diseño con las preguntas abiertas en cada pantalla.
 - [x] Documentado en [`docs/MOCKUPS.md`](MOCKUPS.md) (qué tarea implementa cada pantalla y qué falta acordar).
-- Pendiente: que el equipo revise y apruebe el diseño (comentarios en el PR). La agenda sigue sujeta a ⛔ D-07.
+- Pendiente: que el equipo revise y apruebe el diseño (comentarios en el PR). La agenda sigue la grilla semanal (D-07, resuelta).
 
 ### ✅ BE-07 · Spike: pagos con Mercado Pago · P0 · M
 Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr/0002-pagos-mercado-pago.md) y la prueba técnica en `apps/api/scripts/mp-spike/`.
@@ -155,7 +161,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 - Pendiente: que el equipo revise el diseño en el PR. Quedó una pregunta abierta para BR-13: a qué cuenta devuelve el profesor (la base no guarda el alias del alumno).
 - **Depende de:** nada.
 
-### BE-15 · Tests automáticos · P0 · M
+### ✅ BE-15 · Tests automáticos · P0 · M
 - [x] Elegir e instalar el framework (propuesta: Vitest o Jest) para `apps/api` y `packages/shared`. Elegido **Vitest 5**: TypeScript sin configuración extra y rápido. `npm test` en la raíz.
 - [x] Tests de: `isPriceInRange`, `missingDocuments`, `detectFileType`, `paymentAliasSchema` y del flujo de auth (registro, login, refresh con reuso de token). Auth se prueba sobre `AuthService` real (argon2 y JWT de verdad) con Prisma simulado en memoria.
 - [ ] Cuando existan: transiciones de estado de la reserva (BE-04/BE-08) y `EntitlementsService` (SUB-04). Queda abierto: lo suma quien haga esas tareas.
@@ -173,7 +179,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | FE-06 | Perfil público de un profesor (materias, precios, reseñas, horarios disponibles). **Sin alias ni datos de cobro** (BR-20) | P1 | M | BE-03 |
 | FE-07 | ✅ **Asistente "Quiero ser profesor"**: datos, materias con precios (validar con `isPriceInRange`), subida de certificados con los documentos que faltan (`missingDocuments`), envío y pantalla de estado (borrador / en revisión / rechazada con motivo / aprobada). El alias se carga después de aprobado (FE-19) | P0 | L | FE-03 |
 | FE-08 | **Panel de administración:** solicitudes pendientes, detalle, descarga de documentos, aprobar y rechazar con motivo (solo `ADMIN`) | P1 | M | FE-03 |
-| FE-09 | Pantalla del profesor para armar su agenda (días, horarios, materias) | P1 | L | ⛔ D-07, BE-01 |
+| FE-09 | Pantalla del profesor para armar su agenda (días, horarios, materias) | P1 | L | BE-01 |
 | FE-10 | **Reserva de clase:** elegir horario, ver monto, alias y titular (botón "Copiar"), plazo para transferir, "Ya transferí" con comprobante opcional, estado de la reserva y "Mis reservas" (cancelar, devolución pendiente) | P1 | L | BE-04, BE-08, FE-20 |
 | FE-11 | Chat privado en tiempo real (incluye el chat posclase con su contador de consultas) | P2 | L | BE-10, SUB-07 |
 | FE-12 | Reseñas: formulario post-clase y listado en el perfil | P2 | M | BE-09 |
@@ -191,7 +197,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 
 | ID | Tarea | Prioridad | Tamaño | Depende de |
 |---|---|---|---|---|
-| BE-01 | **Agenda semanal del profesor:** nueva tabla de disponibilidad por día/hora/materia/tipo de clase + endpoints para crear, editar y borrar. Requiere migración | P1 | L | ⛔ D-07, D-03 |
+| BE-01 | ✅ **Agenda semanal del profesor:** tabla `weekly_availability` (día, horario, materia, tipo de clase, duración de cada clase, cupos y link de videollamada; solo clases virtuales, BR-24) y endpoints `GET/PUT/POST /teachers/me/weekly-availability` y `PUT/DELETE …/:blockId`. Una materia, un tipo de clase y una duración por bloque (decidido el 2026-12-16). Prueba manual: `apps/api/requests/agenda-semanal.http` | P1 | L | — |
 | BE-02 | **Generación de horarios reservables:** a partir de la agenda semanal, crear los `availability_slots` de las próximas 4 semanas (al guardar y con un job diario). Respeta las restricciones contra solapamientos | P1 | M | BE-01 |
 | BE-04 | **Reservas:** crear reserva (transacción con bloqueo del slot, ver `DATABASE.md`) que devuelve monto, `paymentDueAt` y alias y titular del profesor; listar (como alumno o profesor), ver detalle, cancelar según BR-13 (marca `refundDue` si corresponde) | P1 | L | BE-02, BE-17 |
 | BE-05 | **Mensajería:** módulo RabbitMQ (exchange, colas, reintentos y dead-letter) y publicador del patrón *outbox* (ya se escriben eventos `teacher.approved` y `teacher.rejected` que nadie publica todavía) | P1 | L | — |
@@ -200,7 +206,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | BE-09 | **Reseñas y ranking:** `POST /bookings/:id/review` (solo clases completadas), recálculo de puntaje, horas, tasa de cancelación y **tasa de pagos rechazados o sin confirmar** según BR-10 | P2 | M | BE-04, BE-05 |
 | BE-10 | **Chat:** conversaciones, mensajes, WebSocket, filtro de insultos, reportes de mensajes. No se bloquean datos de contacto (BR-14) | P2 | L | BE-04 |
 | BE-11 | ✅ **Soporte:** `GET /faq`, `POST /support/tickets`, gestión en admin (`/admin/faq`, `/admin/support/tickets`) | P1 | M | — |
-| BE-12 | **Administración:** pasar el rango de precios y los plazos de reserva a `platform_settings` (editable), suspender/reactivar profesores (por ejemplo, por devoluciones no hechas), ver reservas en disputa, cola de mensajes reportados | P2 | M | ⛔ D-01 |
+| BE-12 | **Administración:** pasar el rango de precios y los plazos de reserva a `platform_settings` (editable), suspender/reactivar profesores (por ejemplo, por devoluciones no hechas), ver reservas en disputa, cola de mensajes reportados | P2 | M | — |
 | BE-13 | ✅ **Gestión del perfil del profesor:** `PATCH /teachers/me`, editar materias y precios después de aprobado, foto de perfil, opción "Acepto consultas posclase" (y datos de cobro `GET/PUT /teachers/me/payment-info`) | P1 | M | — |
 | BE-14 | **Auth completa:** verificación de email, recuperar contraseña, login con Google | P1 | L | BE-06 |
 | BE-16 | **Deuda técnica:** limpieza periódica de refresh tokens vencidos; implementación S3/R2 del `StorageService`; unificar la respuesta del registro con email repetido (hoy permite saber si un email existe) | P2 | M | — |
@@ -213,13 +219,13 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 | ID | Tarea | Prioridad | Tamaño | Depende de |
 |---|---|---|---|---|
 | SUB-01 | **Spike: Mercado Pago Suscripciones.** Aplicación común (sin Marketplace) y cuentas de prueba; crear un plan (`/preapproval_plan`), suscribirse con un comprador de prueba, recibir webhooks y validar tópicos y firma (plantilla de ADR 0002 §8.2), prueba gratis (`free_trial`), baja, cambio de precio, reintentos y medios de pago; Pase Examen con Checkout Pro. Limpiar `apps/api/scripts/mp-spike/` (quitar OAuth y `marketplace_fee`) y `.env.example` (`MP_OAUTH_REDIRECT_URL`, `TOKEN_ENCRYPTION_KEY`). Resultados en ADR 0003 §4 | P1 | M | PM-09 |
-| SUB-02 | **Modelo de datos de planes:** `subscription_plans` (código, nombre, precio, intervalo, id del plan en Mercado Pago, activo), `plan_features` (plan + clave), `subscriptions` (usuario, plan, estado, id de `preapproval`, `currentPeriodEnd`, `cancelAtPeriodEnd`, `trialEndsAt`) y `subscription_payments` (id de pago único, importe, estado, fecha). Una sola suscripción activa por usuario. Seed con Gratis, Plus y Pro y las claves de PLANES §8 | P1 | M | SUB-01, ⛔ D-09, D-10 |
+| SUB-02 | **Modelo de datos de planes:** `subscription_plans` (código, nombre, precio, intervalo, id del plan en Mercado Pago, activo), `plan_features` (plan + clave), `subscriptions` (usuario, plan, estado, id de `preapproval`, `currentPeriodEnd`, `cancelAtPeriodEnd`, `trialEndsAt`) y `subscription_payments` (id de pago único, importe, estado, fecha). Una sola suscripción activa por usuario. Seed con Gratis, Plus y Pro y las claves de PLANES §8 | P1 | M | SUB-01, ⛔ D-10 (en pausa) |
 | SUB-03 | **Checkout y webhooks:** `POST /subscriptions/checkout { planCode }` (con `Idempotency-Key`) devuelve `checkoutUrl`; `POST /subscriptions/webhooks/mercadopago` (firma, `webhook_events`, outbox, `200` rápido); consumer que consulta `/preapproval/:id` y los pagos autorizados y actualiza la suscripción en una transacción | P1 | L | SUB-02, BE-05 |
 | SUB-04 | **Beneficios (entitlements):** `EntitlementsService.has(userId, clave)`, guard `@RequiresFeature()` (responde `403` con el código nuevo `FEATURE_REQUIRED` en `packages/shared/src/errors.ts`) y `GET /me/entitlements` (plan actual y claves). Sin suscripción, el usuario tiene las claves del plan Gratis | P1 | M | SUB-02 |
 | SUB-05 | **Gestión de la suscripción:** `GET /subscriptions/me`, `POST /subscriptions/me/cancel` (baja en Mercado Pago; beneficios hasta fin de período), job `PAST_DUE` → `EXPIRED` después del período de gracia, emails (bienvenida, cobro fallido, baja, próxima renovación) | P1 | M | SUB-03, BE-06 |
 | SUB-06 | **Admin de suscripciones:** listado y búsqueda, métricas (activas, altas, bajas, conversión) y edición del precio de un plan | P2 | M | SUB-03 |
-| SUB-07 | **Chat posclase (Pro):** clave `chat.post_class`, solo con profesores con clase `COMPLETED` que aceptan consultas, ventana de 7 días, hasta 3 consultas por clase, cierre por el profesor | P2 | M | BE-10, SUB-04, ⛔ D-12 |
-| CNT-01 | **Modelo de contenido:** materiales por materia (tipo: apunte, resumen, ejercicios, modelo de examen, solución), autor, estado (`DRAFT`, `PENDING`, `PUBLISHED`, `REJECTED`, `REMOVED`), clave requerida, páginas de vista previa, archivo en almacenamiento privado; reportes de material | P2 | M | ⛔ D-11 |
+| SUB-07 | **Chat posclase (Pro):** clave `chat.post_class`, solo con profesores con clase `COMPLETED` que aceptan consultas, ventana de 7 días, hasta 3 consultas por clase, cierre por el profesor | P2 | M | BE-10, SUB-04 |
+| CNT-01 | **Modelo de contenido:** materiales por materia (tipo: apunte, resumen, ejercicios, modelo de examen, solución), autor, estado (`DRAFT`, `PENDING`, `PUBLISHED`, `REJECTED`, `REMOVED`), clave requerida, páginas de vista previa, archivo en almacenamiento privado; reportes de material | P2 | M | — |
 | CNT-02 | **Subida y revisión:** admin y profesores habilitados suben PDF (validado por contenido) aceptando la licencia de uso; el admin aprueba o rechaza; botón "Reportar material" | P2 | L | CNT-01 |
 | CNT-03 | **Lectura del contenido:** listado por materia, vista previa para todos y material completo según la clave del usuario, servido por la API con URL firmada de corta duración (nunca como archivo estático) | P2 | M | CNT-01, SUB-04 |
 | CNT-04 | **Contenido inicial:** material y modelos de examen en las materias con más reservas de la beta, antes de abrir la venta de Plus | P2 | L | CNT-02, PM-08 |
@@ -231,7 +237,7 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 
 | ID | Tarea | Prioridad | Tamaño | Depende de |
 |---|---|---|---|---|
-| ADS-01 | Decidir proveedor (acuerdos directos con comercios vs. red de anuncios), posiciones y consentimiento de cookies | P3 | S | ⛔ D-14, PM-03 |
+| ADS-01 | Integrar Google AdSense (D-14): cuenta, posiciones permitidas de [PLANES §6](PLANES.md#6-anuncios-futuro) y banner de consentimiento de cookies | P3 | S | PM-03 |
 | ADS-02 | Componente `AdSlot` que solo se muestra en las posiciones permitidas y nunca a usuarios con `ads.hidden` | P3 | M | ADS-01, SUB-04 |
 
 ## 10. Infraestructura, calidad y producto
@@ -250,7 +256,7 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 | PM-04 | Cargar el catálogo **real** de facultades y materias de la universidad (reemplaza los datos de ejemplo del seed) | P1 | S | — |
 | PM-05 | Captar profesores para una beta cerrada en 1–2 facultades | P1 | M | BE-03, FE-07 |
 | PM-06 | Redactar el contenido de la FAQ y los textos legales (incluye cómo funciona el pago por transferencia y los términos de la suscripción) | P1 | M | — |
-| PM-07 | Validar precios y beneficios de Plus y Pro con una encuesta a alumnos de la beta; definir las métricas de [PLANES §10](PLANES.md#10-cómo-sabemos-si-funciona) | P1 | S | PM-05 |
+| PM-07 | Validar con una encuesta a alumnos de la beta los precios de Plus y Pro (D-09: $15.000 y $30.000) y ayudar a definir los beneficios (D-10, en pausa); definir las métricas de [PLANES §10](PLANES.md#10-cómo-sabemos-si-funciona) | P1 | S | PM-05 |
 | PM-08 | Conseguir autores y el contenido inicial (D-11) | P2 | L | PM-05 |
 | PM-09 | ✅ Aprobar el nuevo modelo de pagos y los planes (ver §5) | P0 | S | — |
 
@@ -258,8 +264,8 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 
 ## 11. Orden sugerido
 
-1. **Ahora:**· PM-01, PM-02. (PM-09, BE-17, FE-07, FE-20 y BE-15 hechas, salvo los tests de reservas y beneficios, que se suman con BE-04/BE-08 y SUB-04.)
-2. **Etapa 1 · Reservas con transferencia:** D-07 resuelta → BE-01, BE-02 → BE-04 → BE-08 → FE-10, FE-19. En paralelo: FE-05, FE-06, FE-08, BE-13, BE-05, BE-06.
+1. **Hecho:** PM-01, PM-02, PM-09, BE-13, BE-15 (salvo los tests de reservas y beneficios, que se suman con BE-04/BE-08 y SUB-04), BE-17, FE-07 y FE-20. Decisiones D-01 a D-14 resueltas, salvo D-10, D-05 y D-06 (en pausa).
+2. **Etapa 1 · Reservas con transferencia:** BE-01, BE-02 → BE-04 → BE-08 → FE-10, FE-19. En paralelo: FE-05, FE-06, FE-08, FE-21, BE-05, BE-06.
 3. **Etapa 2 · Suscripciones** (sin vender todavía): SUB-01 → SUB-02 → SUB-03, SUB-04, SUB-05 → FE-16, FE-17.
 4. **Etapa 3 · Contenido:** CNT-01 → CNT-02, CNT-03 → FE-18; PM-08 y CNT-04 → **se abre la venta de Plus**.
 5. **Etapa 4 · Comunidad:** BE-09, FE-12 (reseñas y ranking) → BE-10, FE-11 (chat) → SUB-07 → **se abre la venta de Pro**.

@@ -118,7 +118,7 @@ export default function BibliotecaMockupPage() {
           soluciones o solo el enunciado? (PLANES §2).
         </DesignNote>
         <DesignNote>
-          origen del contenido: equipo + profesores con revisión del admin (⛔ D-11). La insignia &quot;Autor&quot; lleva al perfil del profesor.
+          origen del contenido: equipo + profesores con revisión del admin (D-11, decidido). La insignia &quot;Autor&quot; lleva al perfil del profesor.
           &quot;Reportar&quot; abre el motivo (derechos de autor, error, contenido inapropiado). La implementa FE-18.
         </DesignNote>
       </div>
