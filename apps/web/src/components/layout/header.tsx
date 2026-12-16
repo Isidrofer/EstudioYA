@@ -122,6 +122,12 @@ export default function Header() {
             Inicio
           </Link>
           <Link
+            href="/buscar"
+            className="text-sm font-medium text-white/90 transition-colors hover:text-white"
+          >
+            Buscar profes
+          </Link>
+          <Link
             href="/explorar"
             className="text-sm font-medium text-white/90 transition-colors hover:text-white"
           >
@@ -177,6 +183,15 @@ export default function Header() {
                 onClick={() => setMenuAbierto(false)}
               >
                 Inicio
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/buscar"
+                className="block text-sm font-medium text-white/90 hover:text-white"
+                onClick={() => setMenuAbierto(false)}
+              >
+                Buscar profes
               </Link>
             </li>
             <li>

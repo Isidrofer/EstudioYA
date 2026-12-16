@@ -5,6 +5,9 @@ import type { Paginated } from './catalog';
 export const TEACHER_SORTS = ['recommended', 'price_asc', 'price_desc', 'rating_desc'] as const;
 export type TeacherSort = (typeof TEACHER_SORTS)[number];
 
+/** Largo máximo del texto libre `q` de la búsqueda de profesores. */
+export const TEACHER_SEARCH_Q_MAX = 80;
+
 /**
  * Filtros de `GET /teachers`. Los precios van en centavos de ARS (por hora).
  * Todos los filtros de materia/precio se aplican sobre la MISMA materia del profesor:
@@ -12,6 +15,11 @@ export type TeacherSort = (typeof TEACHER_SORTS)[number];
  */
 export const teacherSearchSchema = z
   .object({
+    /**
+     * Texto libre: nombre o apellido del profesor, o nombre de una materia que dicta. Se separa en
+     * palabras y cada una tiene que aparecer en alguno de esos datos (sin distinguir mayúsculas).
+     */
+    q: z.string().trim().min(1).max(TEACHER_SEARCH_Q_MAX).optional(),
     /** Facultad a la que pertenece la materia que dicta (no la facultad de origen del profesor). */
     facultyId: z.string().uuid().optional(),
     subjectId: z.string().uuid().optional(),

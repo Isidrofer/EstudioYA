@@ -22,15 +22,26 @@ export default function HomePage() {
             Argentina.
           </p>
 
-          <Link
-            href="/registro"
-            className={cn(
-              buttonVariants({ size: "lg" }),
-              "bg-brand-orange-strong px-8 text-base font-bold text-white shadow-md hover:opacity-90",
-            )}
-          >
-            Registrate gratis
-          </Link>
+          <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link
+              href="/registro"
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "bg-brand-orange-strong px-8 text-base font-bold text-white shadow-md hover:opacity-90",
+              )}
+            >
+              Registrate gratis
+            </Link>
+            <Link
+              href="/buscar"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "lg" }),
+                "border-white/40 bg-transparent px-8 text-base font-semibold text-white hover:bg-white/10 hover:text-white",
+              )}
+            >
+              Buscar profes
+            </Link>
+          </div>
         </div>
       </section>
 

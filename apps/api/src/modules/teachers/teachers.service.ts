@@ -13,6 +13,9 @@ import { AvatarUrls } from './avatar-urls';
 
 const BIO_SUMMARY_LENGTH = 160;
 
+/** Palabras de `q` que se tienen en cuenta: más que esto no mejora la búsqueda y encarece la consulta. */
+const MAX_QUERY_WORDS = 5;
+
 const publicSelect = {
   id: true,
   type: true,
@@ -54,9 +57,14 @@ export class TeachersService {
 
   async search(query: TeacherSearchInput): Promise<TeacherSearchResponse> {
     const offerFilter = this.buildOfferFilter(query);
+    // Cada condición va en su propio elemento del AND para no pisar claves (`user`, `subjects`).
+    const conditions: Prisma.TeacherProfileWhereInput[] = [
+      ...(offerFilter ? [{ subjects: { some: offerFilter } }] : []),
+      ...this.buildTextFilter(query.q),
+    ];
     const where: Prisma.TeacherProfileWhereInput = {
       ...visibleTeacher,
-      ...(offerFilter ? { subjects: { some: offerFilter } } : {}),
+      ...(conditions.length ? { AND: conditions } : {}),
       ...(query.minRating !== undefined
         ? { ratingCount: { gt: 0 }, ratingAvg: { gte: query.minRating } }
         : {}),
@@ -200,6 +208,30 @@ export class TeachersService {
       ...(facultyId ? { subject: { facultyId } } : {}),
       ...(priceCondition ? { AND: [priceCondition] } : {}),
     };
+  }
+
+  /**
+   * `q` separado en palabras: cada una tiene que aparecer en el nombre, el apellido o alguna
+   * materia que dicte el profesor. Así "ana garcía" o "garcía física" encuentran a Ana García si
+   * dicta Física. Distingue tildes (ILIKE), igual que `GET /subjects`.
+   *
+   * `contains` de Prisma NO escapa los comodines de LIKE (comprobado contra PostgreSQL): sin
+   * escaparlos, "a_a" encontraría "Ana" y "%" a todos. `\` es el escape por defecto de LIKE.
+   */
+  private buildTextFilter(q: string | undefined): Prisma.TeacherProfileWhereInput[] {
+    if (!q) return [];
+    const words = q.split(/\s+/).filter(Boolean).slice(0, MAX_QUERY_WORDS);
+    return words.map((word) => {
+      const literal = word.replace(/[\\%_]/g, '\\$&');
+      const match = { contains: literal, mode: 'insensitive' } as const;
+      return {
+        OR: [
+          { user: { firstName: match } },
+          { user: { lastName: match } },
+          { subjects: { some: { subject: { name: match } } } },
+        ],
+      };
+    });
   }
 
   private toCard(row: PublicTeacher): TeacherCardDto {
