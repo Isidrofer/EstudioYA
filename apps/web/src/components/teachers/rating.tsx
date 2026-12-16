@@ -20,3 +20,24 @@ export function Rating({ avg, count }: { avg: number; count: number }) {
     </span>
   );
 }
+
+/** Puntaje de una reseña (entero de 1 a 5) como cinco estrellas. */
+export function Stars({ rating }: { rating: number }) {
+  return (
+    <span
+      className="inline-flex items-center gap-0.5"
+      role="img"
+      aria-label={`${rating} de 5 estrellas`}
+    >
+      {[1, 2, 3, 4, 5].map((n) => (
+        <StarIcon
+          key={n}
+          className={
+            n <= rating ? "size-4 fill-brand-orange text-brand-orange" : "size-4 text-border"
+          }
+          aria-hidden="true"
+        />
+      ))}
+    </span>
+  );
+}

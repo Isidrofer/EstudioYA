@@ -1,6 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { teacherSearchSchema, type TeacherSearchInput } from '@estudioya/shared';
+import {
+  teacherReviewsQuerySchema,
+  teacherSearchSchema,
+  type TeacherSearchInput,
+} from '@estudioya/shared';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { AvatarUrls } from './avatar-urls';
 import { TeachersService } from './teachers.service';
@@ -139,5 +143,106 @@ describe('TeachersService.search', () => {
       subjects: [{ subjectId: SUBJECT_ID, subjectName: 'Análisis Matemático I' }],
     });
     expect(result.meta).toEqual({ page: 1, pageSize: 20, total: 1, totalPages: 1 });
+  });
+});
+
+/** Prisma falso para las reseñas: un profesor visible (o ninguno) y dos reseñas. */
+class FakeReviewsPrisma {
+  visible = true;
+  findFirstArgs: Prisma.TeacherProfileFindFirstArgs | undefined;
+  findManyArgs: Prisma.ReviewFindManyArgs | undefined;
+
+  teacherProfile = {
+    findFirst: async (args: Prisma.TeacherProfileFindFirstArgs) => {
+      this.findFirstArgs = args;
+      return this.visible ? { id: TEACHER_ID } : null;
+    },
+  };
+
+  review = {
+    count: async () => 12,
+    findMany: async (args: Prisma.ReviewFindManyArgs) => {
+      this.findManyArgs = args;
+      return [
+        {
+          id: 'r2',
+          rating: 5,
+          comment: 'Explica muy claro.',
+          createdAt: new Date('2026-11-10T18:00:00Z'),
+          student: { firstName: 'Juan', lastName: 'Pérez' },
+          booking: { slot: { subject: { name: 'Análisis Matemático I' } } },
+        },
+        {
+          id: 'r1',
+          rating: 4,
+          comment: null,
+          createdAt: new Date('2026-11-03T20:00:00Z'),
+          student: { firstName: 'Camila', lastName: 'Rodríguez' },
+          booking: { slot: { subject: { name: 'Álgebra' } } },
+        },
+      ];
+    },
+  };
+
+  $transaction = (queries: Promise<unknown>[]) => Promise.all(queries);
+}
+
+describe('TeachersService.listReviews', () => {
+  let prisma: FakeReviewsPrisma;
+  let service: TeachersService;
+
+  const list = (raw: Record<string, unknown> = {}) =>
+    service.listReviews(TEACHER_ID, teacherReviewsQuerySchema.parse(raw));
+
+  beforeEach(() => {
+    prisma = new FakeReviewsPrisma();
+    service = new TeachersService(prisma as unknown as PrismaService, avatars);
+  });
+
+  it('solo muestra reseñas de profesores aprobados con cuenta activa (BR-11)', async () => {
+    await list();
+    expect(prisma.findFirstArgs?.where).toMatchObject({
+      id: TEACHER_ID,
+      status: 'APPROVED',
+      user: { status: 'ACTIVE' },
+    });
+  });
+
+  it('responde 404 si el profesor no está visible', async () => {
+    prisma.visible = false;
+    await expect(list()).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('ordena de la más nueva a la más vieja y pagina de a 10', async () => {
+    await list({ page: '2' });
+    expect(prisma.findManyArgs).toMatchObject({
+      where: { teacherProfileId: TEACHER_ID },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: 10,
+      take: 10,
+    });
+  });
+
+  it('del alumno solo devuelve el nombre y la inicial del apellido', async () => {
+    const result = await list();
+    expect(result.data).toEqual([
+      {
+        id: 'r2',
+        rating: 5,
+        comment: 'Explica muy claro.',
+        authorName: 'Juan P.',
+        subjectName: 'Análisis Matemático I',
+        createdAt: '2026-11-10T18:00:00.000Z',
+      },
+      {
+        id: 'r1',
+        rating: 4,
+        comment: null,
+        authorName: 'Camila R.',
+        subjectName: 'Álgebra',
+        createdAt: '2026-11-03T20:00:00.000Z',
+      },
+    ]);
+    expect(result.meta).toEqual({ page: 1, pageSize: 10, total: 12, totalPages: 2 });
   });
 });

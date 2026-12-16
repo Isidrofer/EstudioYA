@@ -20,6 +20,7 @@
 - Frontend (FE-03): registro, login, logout, header según la sesión y rutas privadas (`app/(privado)/`, ej. `/mi-cuenta`).
 - Frontend (FE-04): catálogo de facultades y materias con buscador en `/explorar`.
 - Frontend (FE-05): búsqueda de profesores en `/buscar` (texto libre, facultad, materia, tipo de clase y precio, combinables), tarjetas de profesor y perfil base en `/profesores/:teacherId`. La API suma `q` a `GET /teachers`. Sin filtro de modalidad: todas las clases son virtuales (BR-24).
+- Frontend (FE-06): perfil público completo en `/profesores/:teacherId` (datos, estadísticas, bio, materias y precios, reseñas paginadas y horarios disponibles por día), sin alias ni datos de cobro (BR-20). La API suma `GET /teachers/:teacherId/reviews`.
 - Frontend (FE-07): asistente "Quiero ser profesor" en `/quiero-ser-profesor`, con pantalla de estado de la solicitud.
 - Frontend (FE-14): mockups navegables de las pantallas principales en `/mockups` (ver [MOCKUPS](MOCKUPS.md)). Actualizados al pago por transferencia en FE-20.
 - Spike de pagos (BE-07): cerrado. Su decisión fue reemplazada por ADR 0003; lo aprendido sobre webhooks y firma se reutiliza en SUB-01.
@@ -31,7 +32,7 @@
 - Perfil del profesor aprobado (BE-13): `GET/PATCH /teachers/me` (bio y consultas posclase), materias y precios, datos de cobro (alias y titular) y foto de perfil pública sin metadatos. Ver `apps/api/requests/perfil-profesor.http`.
 - Base preparada para pagos por transferencia (BE-17): sin comisión en el código ni en la base, estados `PAYMENT_REPORTED` y `REJECTED`, alias y titular del profesor, `paymentAliasSchema` y `BOOKING_STATUSES` en `packages/shared`.
 
-**Todavía no existe:** perfil completo del profesor con reseñas y horarios (FE-06), agenda y reservas, confirmación de pagos por transferencia, suscripciones, contenido premium, chat y reseñas.
+**Todavía no existe:** reservar desde la web (FE-10), confirmación de pagos por transferencia, suscripciones, contenido premium, chat y reseñas.
 
 ## 2. Cómo trabajar con este backlog
 
@@ -177,7 +178,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 |---|---|---|---|---|
 | FE-04 | ✅ Explorar catálogo: lista de facultades → materias, con buscador (`/faculties`, `/subjects`) | P0 | S | FE-01, FE-02 |
 | FE-05 | ✅ Búsqueda de profesores con filtros (facultad, materia, precio, tipo de clase, texto libre) y tarjetas de profesor | P1 | L | BE-03, FE-04 |
-| FE-06 | Perfil público de un profesor (materias, precios, reseñas, horarios disponibles). **Sin alias ni datos de cobro** (BR-20) | P1 | M | BE-03 |
+| FE-06 | ✅ Perfil público de un profesor (materias, precios, reseñas, horarios disponibles). **Sin alias ni datos de cobro** (BR-20). Suma `GET /teachers/:teacherId/reviews` en la API (la lectura; escribir reseñas sigue en BE-09) | P1 | M | BE-03 |
 | FE-07 | ✅ **Asistente "Quiero ser profesor"**: datos, materias con precios (validar con `isPriceInRange`), subida de certificados con los documentos que faltan (`missingDocuments`), envío y pantalla de estado (borrador / en revisión / rechazada con motivo / aprobada). El alias se carga después de aprobado (FE-19) | P0 | L | FE-03 |
 | FE-08 | **Panel de administración:** solicitudes pendientes, detalle, descarga de documentos, aprobar y rechazar con motivo (solo `ADMIN`) | P1 | M | FE-03 |
 | FE-09 | Pantalla del profesor para armar su agenda (días, horarios, materias) | P1 | L | BE-01 |
