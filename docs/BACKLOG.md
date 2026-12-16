@@ -22,6 +22,7 @@
 - Frontend (FE-04): catálogo de facultades y materias con buscador en `/explorar`.
 - Frontend (FE-05): búsqueda de profesores en `/buscar` (texto libre, facultad, materia, tipo de clase y precio, combinables), tarjetas de profesor y perfil base en `/profesores/:teacherId`. La API suma `q` a `GET /teachers`. Sin filtro de modalidad: todas las clases son virtuales (BR-24).
 - Frontend (FE-06): perfil público completo en `/profesores/:teacherId` (datos, estadísticas, bio, materias y precios, reseñas paginadas y horarios disponibles por día), sin alias ni datos de cobro (BR-20). La API suma `GET /teachers/:teacherId/reviews`.
+- Frontend (FE-08): panel de administración en `/admin/solicitudes` (solo `ADMIN`): solicitudes por estado, detalle, descarga de documentos, aprobar y rechazar con motivo.
 - Frontend (FE-07): asistente "Quiero ser profesor" en `/quiero-ser-profesor`, con pantalla de estado de la solicitud.
 - Frontend (FE-14): mockups navegables de las pantallas principales en `/mockups` (ver [MOCKUPS](MOCKUPS.md)). Actualizados al pago por transferencia en FE-20.
 - Spike de pagos (BE-07): cerrado. Su decisión fue reemplazada por ADR 0003; lo aprendido sobre webhooks y firma se reutiliza en SUB-01.
@@ -181,7 +182,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | FE-05 | ✅ Búsqueda de profesores con filtros (facultad, materia, precio, tipo de clase, texto libre) y tarjetas de profesor | P1 | L | BE-03, FE-04 |
 | FE-06 | ✅ Perfil público de un profesor (materias, precios, reseñas, horarios disponibles). **Sin alias ni datos de cobro** (BR-20). Suma `GET /teachers/:teacherId/reviews` en la API (la lectura; escribir reseñas sigue en BE-09) | P1 | M | BE-03 |
 | FE-07 | ✅ **Asistente "Quiero ser profesor"**: datos, materias con precios (validar con `isPriceInRange`), subida de certificados con los documentos que faltan (`missingDocuments`), envío y pantalla de estado (borrador / en revisión / rechazada con motivo / aprobada). El alias se carga después de aprobado (FE-19) | P0 | L | FE-03 |
-| FE-08 | **Panel de administración:** solicitudes pendientes, detalle, descarga de documentos, aprobar y rechazar con motivo (solo `ADMIN`) | P1 | M | FE-03 |
+| FE-08 | ✅ **Panel de administración:** solicitudes pendientes, detalle, descarga de documentos, aprobar y rechazar con motivo (solo `ADMIN`) | P1 | M | FE-03 |
 | FE-09 | Pantalla del profesor para armar su agenda (días, horarios, materias) | P1 | L | BE-01 |
 | FE-10 | **Reserva de clase:** elegir horario, ver monto, alias y titular (botón "Copiar"), plazo para transferir, "Ya transferí" con comprobante opcional, estado de la reserva y "Mis reservas" (cancelar, devolución pendiente) | P1 | L | BE-04, BE-08, FE-20 |
 | FE-11 | Chat privado en tiempo real (incluye el chat posclase con su contador de consultas) | P2 | L | BE-10, SUB-07 |

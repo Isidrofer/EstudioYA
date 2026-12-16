@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type BadgeTone = "neutral" | "navy" | "orange" | "green";
+export type BadgeTone = "neutral" | "navy" | "orange" | "green" | "red";
 
 const TONES: Record<BadgeTone, string> = {
   neutral: "bg-muted text-muted-foreground",
   navy: "bg-brand-navy text-white",
   orange: "bg-accent text-brand-orange-strong",
   green: "bg-green-100 text-green-800",
+  red: "bg-red-100 text-red-800",
 };
 
 /** Etiqueta chica redondeada (materias, modalidad, "Nuevo"…). Mismo diseño que los mockups (FE-14). */
