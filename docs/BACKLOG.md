@@ -12,7 +12,7 @@
 - Auth: registro, login, logout, refresh, `GET /auth/me`, guards de sesión y roles.
 - Catálogo: facultades y materias (con datos de ejemplo).
 - Alta de profesores: solicitud con materias y precios, subida de certificados y revisión del admin (aprobar/rechazar).
-- Agenda semanal del profesor (BE-01): bloques de una semana tipo (materia, tipo de clase, duración, cupos y link) en `/teachers/me/weekly-availability`. Falta generar los horarios reservables (BE-02).
+- Agenda semanal del profesor (BE-01) y horarios reservables generados a partir de ella (BE-02): `/teachers/me/weekly-availability`, job diario y consulta pública `GET /teachers/:teacherId/availability`.
 - Búsqueda de profesores (BE-03): `GET /teachers` con filtros, orden y paginación, y perfil público `GET /teachers/:teacherId`.
 - Soporte (BE-11): FAQ pública, formulario de contacto y su gestión desde el admin.
 - Frontend (FE-01, FE-02): base visual, layout y página de inicio; cliente de la API (`apps/web/src/lib/api.ts`), TanStack Query y hook `useSession()`.
@@ -198,7 +198,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | ID | Tarea | Prioridad | Tamaño | Depende de |
 |---|---|---|---|---|
 | BE-01 | ✅ **Agenda semanal del profesor:** tabla `weekly_availability` (día, horario, materia, tipo de clase, duración de cada clase, cupos y link de videollamada; solo clases virtuales, BR-24) y endpoints `GET/PUT/POST /teachers/me/weekly-availability` y `PUT/DELETE …/:blockId`. Una materia, un tipo de clase y una duración por bloque (decidido el 2026-12-16). Prueba manual: `apps/api/requests/agenda-semanal.http` | P1 | L | — |
-| BE-02 | **Generación de horarios reservables:** a partir de la agenda semanal, crear los `availability_slots` de las próximas 4 semanas (al guardar y con un job diario). Respeta las restricciones contra solapamientos | P1 | M | BE-01 |
+| BE-02 | ✅ **Generación de horarios reservables:** `SlotGenerationService` crea y sincroniza los `availability_slots` de los próximos 28 días a partir de la agenda semanal: al guardar la agenda, al cambiar precios y con un job diario (03:00 y al arrancar). Nunca toca precio ni cupos de un horario con reservas activas ni lo borra. Consulta pública `GET /teachers/:teacherId/availability` (para FE-06). Prueba manual: `apps/api/requests/agenda-semanal.http` | P1 | M | BE-01 |
 | BE-04 | **Reservas:** crear reserva (transacción con bloqueo del slot, ver `DATABASE.md`) que devuelve monto, `paymentDueAt` y alias y titular del profesor; listar (como alumno o profesor), ver detalle, cancelar según BR-13 (marca `refundDue` si corresponde) | P1 | L | BE-02, BE-17 |
 | BE-05 | **Mensajería:** módulo RabbitMQ (exchange, colas, reintentos y dead-letter) y publicador del patrón *outbox* (ya se escriben eventos `teacher.approved` y `teacher.rejected` que nadie publica todavía) | P1 | L | — |
 | BE-06 | **Emails** (Mailpit en desarrollo): aprobación/rechazo de profesor; reserva creada (al profesor), pago informado, confirmada, rechazada, cancelada y recordatorio de clase; avisos de suscripción (SUB-05) | P1 | M | BE-05 |

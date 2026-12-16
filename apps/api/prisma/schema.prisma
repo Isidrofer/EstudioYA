@@ -300,12 +300,15 @@ model AvailabilitySlot {
   classType        ClassType
   startsAt         DateTime   @db.Timestamptz(3)
   endsAt           DateTime   @db.Timestamptz(3)
-  /// Precio por hora por alumno, copiado al crear el slot (los cambios de precio no lo afectan).
+  /// Precio por hora por alumno, copiado de `teacher_subjects`. En los horarios generados desde la
+  /// agenda se actualiza al sincronizar mientras no tengan reservas (BE-02); la reserva congela su importe.
   priceCents       Int
   minStudents      Int        @default(1)
   maxStudents      Int        @default(1)
   meetingUrl       String? // link de videollamada; todas las clases son virtuales (BR-24)
   status           SlotStatus @default(OPEN)
+  /// true = lo generó BE-02 a partir de la agenda semanal; la sincronización solo toca estos.
+  fromWeeklyAgenda Boolean    @default(false)
   createdAt        DateTime   @default(now()) @db.Timestamptz(3)
 
   teacher  TeacherProfile @relation(fields: [teacherProfileId], references: [id], onDelete: Cascade)
@@ -313,6 +316,7 @@ model AvailabilitySlot {
   bookings Booking[]
 
   @@index([teacherProfileId, startsAt])
+  @@index([teacherProfileId, status, startsAt])
   @@index([subjectId, startsAt])
   @@map("availability_slots")
 }

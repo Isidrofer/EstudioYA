@@ -4,7 +4,8 @@
 # perfil-profesor.http). Iniciá sesión con ese usuario (paso 1). Todo usa la cookie de la sesión.
 # Las horas son de Argentina, "HH:MM" en punto o y media; weekday: 1 = lunes … 7 = domingo.
 # Todas las clases son virtuales (BR-24): el link de videollamada es obligatorio.
-# Esto guarda la "semana tipo". Los horarios reservables de las próximas 4 semanas los genera BE-02.
+# Cada cambio de la agenda genera al momento los horarios reservables de los próximos 28 días (BE-02):
+# se ven en el paso 7.
 
 @baseUrl = http://localhost:4000/api/v1
 # REEMPLAZAR por el id de una materia que dictes (GET /teachers/me → subjects)
@@ -97,3 +98,8 @@ X-Requested-With: estudioya
 ### 6. Borrar un bloque (copiá un id del paso 2 o 5)
 DELETE {{baseUrl}}/teachers/me/weekly-availability/REEMPLAZAR-ID-BLOQUE
 X-Requested-With: estudioya
+
+### 7. Horarios reservables que ve un alumno (público, sin sesión). REEMPLAZAR por tu id de profesor
+# (GET /teachers/me → id). Hace falta tener alias y titular cargados (perfil-profesor.http, paso 7).
+# No aparecen los que empiezan dentro de las próximas 2 h (BR-06). Opcional: ?from=…&to=…&subjectId=…
+GET {{baseUrl}}/teachers/REEMPLAZAR-ID-PROFESOR/availability
