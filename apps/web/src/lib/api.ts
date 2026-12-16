@@ -182,6 +182,19 @@ async function toApiError(res: Response): Promise<ApiError> {
   });
 }
 
+/** Manda la request y, ante un `401`, renueva la sesión y la repite una sola vez. Lanza `ApiError` si no es 2xx. */
+async function sendWithRefresh(path: string, options: ApiRequestOptions): Promise<Response> {
+  let res = await send(path, options);
+
+  if (res.status === 401 && !NO_REFRESH_PATHS.some((p) => path.startsWith(p))) {
+    const renewed = await refreshSession();
+    if (renewed) res = await send(path, options); // un solo reintento
+  }
+
+  if (!res.ok) throw await toApiError(res);
+  return res;
+}
+
 /**
  * Hace una request a la API y devuelve el cuerpo ya parseado.
  * Lanza `ApiError` si la respuesta no es 2xx. Las respuestas `204` devuelven `undefined`.
@@ -191,19 +204,25 @@ async function toApiError(res: Response): Promise<ApiError> {
  *   await apiFetch('/support/tickets', { method: 'POST', body: { ... } });
  */
 export async function apiFetch<T = unknown>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  let res = await send(path, options);
-
-  if (res.status === 401 && !NO_REFRESH_PATHS.some((p) => path.startsWith(p))) {
-    const renewed = await refreshSession();
-    if (renewed) res = await send(path, options); // un solo reintento
-  }
-
-  if (!res.ok) throw await toApiError(res);
+  const res = await sendWithRefresh(path, options);
   if (res.status === 204) return undefined as T;
 
   const contentType = res.headers.get('content-type') ?? '';
   if (contentType.includes('json')) return (await res.json()) as T;
   return (await res.text()) as unknown as T;
+}
+
+/**
+ * Baja un archivo de la API (ej. un documento de una solicitud) como `Blob`, con las mismas cookies,
+ * header CSRF y renovación de sesión que el resto. Un `<a href>` directo a la API no serviría: si
+ * el access token venció, el navegador mostraría el `401` en vez de renovar la sesión.
+ */
+export async function apiDownload(
+  path: string,
+  options?: Omit<ApiRequestOptions, 'method' | 'body'>,
+): Promise<Blob> {
+  const res = await sendWithRefresh(path, { ...options, method: 'GET' });
+  return res.blob();
 }
 
 /** Atajos por método HTTP. */
