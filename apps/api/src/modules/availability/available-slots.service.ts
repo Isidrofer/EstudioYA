@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import {
-  ACTIVE_BOOKING_STATUSES,
   BOOKING_CUTOFF_HOURS_BEFORE_START,
   classAmountCents,
   SLOT_GENERATION_HORIZON_DAYS,
@@ -8,6 +7,7 @@ import {
   type TeacherAvailabilityDto,
   type TeacherAvailabilityQuery,
 } from '@estudioya/shared';
+import { activeBookingWhere } from '../../common/active-bookings';
 import { notFound } from '../../common/api-problem';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -15,7 +15,8 @@ const DAY_MS = 86_400_000;
 
 /**
  * Horarios que un alumno puede reservar (`GET /teachers/:teacherId/availability`):
- * abiertos, con lugar libre y que empiezan después del corte de BR-06 (2 h antes).
+ * abiertos, con lugar libre (las reservas con el plazo de pago vencido no ocupan lugar) y que
+ * empiezan después del corte de BR-06 (2 h antes).
  * Profesor no visible (BR-11): 404. Sin alias y titular cargados (BR-20): sin horarios.
  */
 @Injectable()
@@ -64,9 +65,7 @@ export class AvailableSlotsService {
         minStudents: true,
         maxStudents: true,
         subject: { select: { name: true } },
-        _count: {
-          select: { bookings: { where: { status: { in: [...ACTIVE_BOOKING_STATUSES] } } } },
-        },
+        _count: { select: { bookings: { where: activeBookingWhere(now) } } },
       },
     });
 
