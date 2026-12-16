@@ -1,9 +1,20 @@
 import { z } from 'zod';
-import { CLASS_TYPES } from '../constants';
+import { CLASS_TYPES, MODALITIES, type Modality } from '../constants';
 import type { Paginated } from './catalog';
 
 export const TEACHER_SORTS = ['recommended', 'price_asc', 'price_desc', 'rating_desc'] as const;
 export type TeacherSort = (typeof TEACHER_SORTS)[number];
+
+/**
+ * Filtro de modalidad de `GET /teachers`. La modalidad no es un dato del profesor sino de cada
+ * horario (`availability_slots.modality`): se busca entre sus horarios abiertos a futuro.
+ * `BOTH` = tiene horarios de las dos modalidades.
+ */
+export const MODALITY_FILTERS = [...MODALITIES, 'BOTH'] as const;
+export type ModalityFilter = (typeof MODALITY_FILTERS)[number];
+
+/** Largo máximo del texto libre `q` de la búsqueda de profesores. */
+export const TEACHER_SEARCH_Q_MAX = 80;
 
 /**
  * Filtros de `GET /teachers`. Los precios van en centavos de ARS (por hora).
@@ -12,10 +23,16 @@ export type TeacherSort = (typeof TEACHER_SORTS)[number];
  */
 export const teacherSearchSchema = z
   .object({
+    /**
+     * Texto libre: nombre o apellido del profesor, o nombre de una materia que dicta. Se separa en
+     * palabras y cada una tiene que aparecer en alguno de esos datos (sin distinguir mayúsculas).
+     */
+    q: z.string().trim().min(1).max(TEACHER_SEARCH_Q_MAX).optional(),
     /** Facultad a la que pertenece la materia que dicta (no la facultad de origen del profesor). */
     facultyId: z.string().uuid().optional(),
     subjectId: z.string().uuid().optional(),
     classType: z.enum(CLASS_TYPES).optional(),
+    modality: z.enum(MODALITY_FILTERS).optional(),
     minPrice: z.coerce.number().int().min(0).optional(),
     maxPrice: z.coerce.number().int().min(0).optional(),
     minRating: z.coerce.number().min(0).max(5).optional(),
@@ -52,6 +69,11 @@ export interface TeacherCardDto {
   ratingAvg: number;
   ratingCount: number;
   subjects: TeacherSubjectOfferDto[];
+  /**
+   * Modalidades de sus horarios abiertos a futuro (sin repetir, `ONLINE` primero).
+   * Vacío si todavía no publicó horarios.
+   */
+  modalities: Modality[];
 }
 
 export interface TeacherProfileDto extends Omit<TeacherCardDto, 'bioSummary'> {

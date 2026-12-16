@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { FacultyDto, SubjectDto } from "@estudioya/shared";
 import { useCatalogSubjects, useFaculties } from "@/hooks/use-catalog";
@@ -74,13 +75,18 @@ interface TarjetaMateriaProps {
 
 function TarjetaMateria({ materia, facultadNombre }: TarjetaMateriaProps) {
   return (
-    <article className="rounded-xl border border-border bg-background p-4 shadow-sm">
-      {/* TODO FE-05: agregar link a /buscar?materia=<materia.id> cuando exista la búsqueda de profesores */}
+    <Link
+      href={`/buscar?subjectId=${materia.id}`}
+      className="group block h-full rounded-xl border border-border bg-background p-4 shadow-sm transition-colors hover:border-brand-navy/40 hover:bg-muted/40"
+    >
       <p className="font-semibold text-foreground">{materia.name}</p>
       {facultadNombre && (
         <p className="mt-0.5 text-xs text-muted-foreground">{facultadNombre}</p>
       )}
-    </article>
+      <p className="mt-2 text-xs font-medium text-brand-orange-strong group-hover:underline">
+        Ver profes <span aria-hidden="true">→</span>
+      </p>
+    </Link>
   );
 }
 

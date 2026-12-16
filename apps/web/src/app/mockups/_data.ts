@@ -34,6 +34,7 @@ export const TEACHERS: TeacherCardDto[] = [
     careerName: "Ingeniería Civil",
     ratingAvg: 4.9,
     ratingCount: 38,
+    modalities: ["ONLINE", "IN_PERSON"],
     subjects: [
       { subjectId: "s1", subjectName: "Análisis Matemático I", facultyId: "f1", individualPriceCents: 1_500_000, groupPriceCents: 900_000 },
       { subjectId: "s2", subjectName: "Física I", facultyId: "f1", individualPriceCents: 1_600_000, groupPriceCents: null },
@@ -51,6 +52,7 @@ export const TEACHERS: TeacherCardDto[] = [
     careerName: "Ingeniería en Sistemas",
     ratingAvg: 4.6,
     ratingCount: 12,
+    modalities: ["ONLINE"],
     subjects: [
       { subjectId: "s3", subjectName: "Álgebra y Geometría Analítica", facultyId: "f1", individualPriceCents: 1_300_000, groupPriceCents: 850_000 },
     ],
@@ -66,6 +68,7 @@ export const TEACHERS: TeacherCardDto[] = [
     careerName: "Contador Público",
     ratingAvg: 0,
     ratingCount: 0,
+    modalities: ["IN_PERSON"],
     subjects: [
       { subjectId: "s4", subjectName: "Contabilidad Básica", facultyId: "f2", individualPriceCents: 1_400_000, groupPriceCents: 900_000 },
       { subjectId: "s5", subjectName: "Microeconomía", facultyId: "f2", individualPriceCents: null, groupPriceCents: 1_000_000 },
