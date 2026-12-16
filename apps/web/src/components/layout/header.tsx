@@ -20,6 +20,31 @@ function AdminLink({ className, onNavigate }: { className: string; onNavigate?: 
   );
 }
 
+/** "Mis reservas" (FE-10): para cualquier usuario logueado que no sea admin. */
+function BookingsLink({ className, onNavigate }: { className: string; onNavigate?: () => void }) {
+  const { user } = useSession();
+  if (!user || user.role === "ADMIN") return null;
+  return (
+    <Link href="/mis-reservas" onClick={onNavigate} className={className}>
+      Mis reservas
+    </Link>
+  );
+}
+
+/** `BookingsLink` dentro de un `<li>` para el menú de celular. */
+function BookingsLinkItem({ onNavigate }: { onNavigate: () => void }) {
+  const { user } = useSession();
+  if (!user || user.role === "ADMIN") return null;
+  return (
+    <li>
+      <BookingsLink
+        className="block text-sm font-medium text-white/90 hover:text-white"
+        onNavigate={onNavigate}
+      />
+    </li>
+  );
+}
+
 /** `AdminLink` dentro de un `<li>` para el menú de celular (sin `<li>` vacío si no es admin). */
 function AdminLinkItem({ onNavigate }: { onNavigate: () => void }) {
   const { user } = useSession();
@@ -164,6 +189,7 @@ export default function Header() {
           >
             Dar clases
           </Link>
+          <BookingsLink className="text-sm font-medium text-white/90 transition-colors hover:text-white" />
           <AdminLink className="text-sm font-medium text-white/90 transition-colors hover:text-white" />
           <AccountActions />
         </nav>
@@ -238,6 +264,7 @@ export default function Header() {
                 Dar clases
               </Link>
             </li>
+            <BookingsLinkItem onNavigate={() => setMenuAbierto(false)} />
             <AdminLinkItem onNavigate={() => setMenuAbierto(false)} />
             <li>
               <AccountActions mobile onNavigate={() => setMenuAbierto(false)} />
