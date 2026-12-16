@@ -72,6 +72,18 @@ Una reserva `PENDING_PAYMENT` vencida pasa a `EXPIRED` por el job `bookings.expi
 
 `weekly_availability` guarda la **semana tipo** del profesor (D-07): cada fila es un bloque con día (`weekday`, 1 = lunes … 7 = domingo), inicio y fin en **minutos desde las 00:00 en hora de Argentina** (`startMinute`, `endMinute`; 18:00 = 1080, fin hasta 1440 = 24:00), una materia, un tipo de clase, la duración de cada clase (`classDurationMinutes`), los cupos y el link de videollamada (`meetingUrl`, obligatorio: todas las clases son virtuales, BR-24). No guarda precio: al generar los horarios, BE-02 copia el precio vigente de `teacher_subjects` en cada `availability_slots.priceCents`. BE-02 parte cada bloque en clases seguidas (ej. 18:00–21:00 con clases de 90 min → 18:00–19:30 y 19:30–21:00) y convierte las horas a UTC (BR-16).
 
+### Horarios generados (BE-02)
+
+`SlotGenerationService` convierte la agenda en `availability_slots` para los próximos **28 días** (`SLOT_GENERATION_HORIZON_DAYS`) y los marca con `fromWeeklyAgenda = true`. Solo toca esos horarios, abiertos y a futuro; los cargados a mano (si alguna vez existen) quedan como están.
+
+| Horario existente | Sigue en la agenda | Ya no está en la agenda |
+|---|---|---|
+| Sin reservas | Se actualizan precio, cupos y link si cambiaron | Se **borra** |
+| Solo con reservas inactivas (vencidas, canceladas, rechazadas) | Igual que sin reservas | Pasa a `CANCELLED` (no se puede borrar: lo referencian las reservas) |
+| Con reservas activas (`PENDING_PAYMENT`, `PAYMENT_REPORTED`, `CONFIRMED`) | Solo se actualiza el link | **Se deja.** El profesor decide si lo cancela (BE-04, con devolución según BR-13). Una clase nueva de la agenda que se pisaría con él no se crea |
+
+"Misma clase" = mismo inicio, fin, materia y tipo de clase. Se sincroniza al guardar la agenda, al cambiar los precios de una materia y con el job diario (ARCHITECTURE, *Jobs programados*). Es idempotente.
+
 ## Estados
 
 - **Reserva:** `PENDING_PAYMENT → PAYMENT_REPORTED → CONFIRMED → COMPLETED`. El profesor puede confirmar directamente desde `PENDING_PAYMENT`. También `REJECTED` (desde `PENDING_PAYMENT` o `PAYMENT_REPORTED`, con motivo), `CANCELLED` (desde cualquiera previa a `COMPLETED`; `refundDue` indica si corresponde devolver) y `EXPIRED` (solo desde `PENDING_PAYMENT`). Detalle en [ADR 0003 §3.1](adr/0003-pago-directo-y-suscripciones.md#31-estados-de-la-reserva).
@@ -124,6 +136,7 @@ Ver [CONTRIBUTING.md](../CONTRIBUTING.md#migraciones-de-base-de-datos). Procedim
 | `direct_transfer_payments` | 2026-12-15 | BE-17 ([ADR 0003](adr/0003-pago-directo-y-suscripciones.md)). `bookings`: sin `commissionBps`, `commissionCents` ni `teacherNetCents`; `holdExpiresAt` → `paymentDueAt`; nuevas `paymentReportedAt`, `paymentReceiptKey`/`MimeType`/`SizeBytes`, `confirmedAt`, `rejectedAt`, `rejectionReason`, `refundDue`, `refundDoneAt`. `BookingStatus` suma `PAYMENT_REPORTED` y `REJECTED` (el tipo se recrea). `teacher_profiles`: sin campos de Mercado Pago, nuevas `paymentAlias` y `paymentHolderName`. Se eliminan `payments`, `payouts`, `PaymentStatus` y `PayoutStatus`. Restricciones de `bookings` recreadas (ver tabla de arriba). Escrita a mano: los datos de comisión y de Mercado Pago se pierden (no había datos reales) |
 | `teacher_profile_management` | 2026-12-15 | BE-13. `teacher_profiles`: `avatarUrl` → `avatarKey` (clave en el almacenamiento; nunca tuvo datos), nueva `acceptsPostClassQuestions` (`false` por defecto) y `CHECK` de formato del alias y de alias + titular juntos |
 | `weekly_availability` | 2026-12-16 | BE-01. Tabla `weekly_availability` (agenda semanal del profesor) con sus `CHECK` y la restricción `EXCLUDE` contra bloques solapados del mismo día. Solo clases virtuales (BR-24): se quitan `modality` y `location` de `availability_slots` y el enum `Modality` |
+| `generated_slots` | 2026-12-16 | BE-02. `availability_slots.fromWeeklyAgenda` (los genera la agenda) e índice `(teacherProfileId, status, startsAt)` |
 
 **Datos de prueba:** `npm run db:seed` carga facultades y materias de ejemplo (`apps/api/prisma/seed.ts`). Es idempotente (upsert por `slug`). Hay que reemplazar el contenido por el de la universidad real antes de lanzar.
 

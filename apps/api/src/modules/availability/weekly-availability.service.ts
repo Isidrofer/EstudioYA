@@ -14,6 +14,7 @@ import {
 import { ApiProblem, conflict, notFound } from '../../common/api-problem';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TeacherProfileService, type OwnProfile } from '../teachers/teacher-profile.service';
+import { SlotGenerationService } from './slot-generation.service';
 
 const blockSelect = {
   id: true,
@@ -33,8 +34,8 @@ type BlockRow = Prisma.WeeklyAvailabilityGetPayload<{ select: typeof blockSelect
 type FieldError = { field: string; message: string };
 
 /**
- * Agenda semanal del profesor (BE-01, D-07). Solo guarda la "semana tipo": los horarios
- * reservables de las próximas 4 semanas los genera BE-02 a partir de estos bloques.
+ * Agenda semanal del profesor (BE-01, D-07): la "semana tipo". Cada cambio sincroniza al momento
+ * los horarios reservables de las próximas 4 semanas (SlotGenerationService, BE-02).
  * Las reglas de cada bloque (horas, duración, cupos, link) están en `weeklyAvailabilityBlockSchema`;
  * acá se valida lo que depende de la base: que dicte la materia, que tenga precio para ese tipo de
  * clase y que el bloque no se pise con otro del mismo día.
@@ -44,6 +45,7 @@ export class WeeklyAvailabilityService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly profiles: TeacherProfileService,
+    private readonly slots: SlotGenerationService,
   ) {}
 
   async getMine(userId: string): Promise<WeeklyAvailabilityDto> {
@@ -64,6 +66,7 @@ export class WeeklyAvailabilityService {
         select: blockSelect,
       }),
     );
+    await this.slots.syncTeacher(profile.id); // BE-02: los horarios reservables siguen a la agenda
     return toDto(row);
   }
 
@@ -83,6 +86,7 @@ export class WeeklyAvailabilityService {
         select: blockSelect,
       }),
     );
+    await this.slots.syncTeacher(profile.id); // BE-02: los horarios reservables siguen a la agenda
     return toDto(row);
   }
 
@@ -90,6 +94,7 @@ export class WeeklyAvailabilityService {
     const profile = await this.profiles.requireProfile(userId, 'write');
     await this.findOwn(profile.id, blockId);
     await this.prisma.weeklyAvailability.delete({ where: { id: blockId } });
+    await this.slots.syncTeacher(profile.id); // BE-02: los horarios reservables siguen a la agenda
   }
 
   /** Reemplaza la agenda completa en una transacción ("Guardar agenda" de la grilla). */
@@ -105,6 +110,7 @@ export class WeeklyAvailabilityService {
         }),
       ]),
     );
+    await this.slots.syncTeacher(profile.id); // BE-02: los horarios reservables siguen a la agenda
     return this.load(profile.id);
   }
 

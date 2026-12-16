@@ -15,6 +15,7 @@ import { detectFileType } from '../../common/file-type';
 import { stripImageMetadata } from '../../common/image-metadata';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../../storage/storage.service';
+import { SlotGenerationService } from '../availability/slot-generation.service';
 import { AvatarUrls } from './avatar-urls';
 import { priceOutOfRange, validateOfferPrices } from './teacher-prices';
 
@@ -62,6 +63,7 @@ export class TeacherProfileService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly avatars: AvatarUrls,
+    private readonly slots: SlotGenerationService,
   ) {}
 
   async getMine(userId: string): Promise<TeacherOwnProfileDto> {
@@ -94,7 +96,8 @@ export class TeacherProfileService {
 
   /**
    * Agrega una materia o cambia sus precios. Reemplaza la oferta completa: un precio que no se manda
-   * deja de ofrecerse. No afecta horarios ya publicados ni reservas (copian el precio, BR-02).
+   * deja de ofrecerse. Los horarios generados sin reservas pasan al precio nuevo (BE-02); las reservas
+   * ya hechas conservan su importe.
    */
   async upsertSubject(
     userId: string,
@@ -138,6 +141,8 @@ export class TeacherProfileService {
       create: { teacherProfileId: profile.id, subjectId, ...prices },
       update: prices,
     });
+    // BE-02: los horarios sin reservas pasan al precio nuevo (las reservas congelan su importe).
+    await this.slots.syncTeacher(profile.id);
     return this.getMine(userId);
   }
 

@@ -92,7 +92,7 @@ Cada módulo vive en `apps/api/src/modules/<nombre>/` con su controller, service
 | `catalog` | Facultades y materias | ✅ |
 | `teachers` | Solicitud de alta de profesor (datos, materias y precios, certificados). Búsqueda y perfil público (`TeachersController`). Perfil del profesor aprobado (`TeacherProfileController`, `teachers/me`): bio, consultas posclase, materias y precios, datos de cobro y foto. Pendiente: ranking real (`rankingScore`) | ✅ |
 | `storage` | Almacenamiento privado de archivos (disco local en desarrollo) | ✅ |
-| `availability` | Agenda semanal del profesor (`WeeklyAvailabilityController`, BE-01): bloques de una semana tipo con materia, tipo de clase, duración, cupos y link. Pendiente: generar los horarios reservables (`availability_slots`, BE-02) | 🟨 |
+| `availability` | Agenda semanal del profesor (`WeeklyAvailabilityController`, BE-01) y horarios reservables (BE-02): `SlotGenerationService` los genera desde la agenda para los próximos 28 días y los sincroniza al guardar la agenda, al cambiar precios y con un job diario (`SlotGenerationScheduler`); `AvailableSlotsController` los muestra al público | ✅ |
 | `bookings` | Reservas, cupos, cancelaciones, vencimientos, datos de cobro del profesor, aviso y confirmación del pago por transferencia, devoluciones pendientes | ⬜ |
 | `subscriptions` | Planes, checkout y webhooks de Mercado Pago Suscripciones, estado de cada suscripción y beneficios por clave (`EntitlementsService`) | ⬜ |
 | `content` | Material por materia y modelos de examen: subida, revisión del admin y acceso según los beneficios del usuario | ⬜ |
@@ -257,10 +257,10 @@ Prefijo `/api/v1`. *Acceso:* **P** público · **S** estudiante · **T** profeso
 | GET | `/teachers/:teacherId` | P | Perfil público (`TeacherProfileDto`): bio, materias con precios y estadísticas. Profesor inexistente o no aprobado: `404` | ✅ |
 | GET | `/teachers/:teacherId/avatar` | P | Foto de perfil (JPG o PNG) de un profesor visible; `404` si no tiene. La URL de los DTOs (`avatarUrl`) lleva `?v=` y cambia con cada foto. Responde con `Cache-Control: public, max-age=86400` y `Cross-Origin-Resource-Policy: cross-origin` (para mostrarla desde la web) | ✅ |
 | GET | `/teachers/:teacherId/reviews` | P | Reseñas paginadas | ⬜ |
-| GET | `/teachers/:teacherId/availability?from=&to=` | P | Slots abiertos con cupos libres | ⬜ |
+| GET | `/teachers/:teacherId/availability?from=&to=&subjectId=` | P | Horarios reservables (`TeacherAvailabilityDto`): abiertos, con lugar libre (`seatsLeft` = cupo − reservas activas) y que empiezan después del corte de 2 h de BR-06 (`BOOKING_CUTOFF_HOURS_BEFORE_START`). Incluye `amountCents` de BR-02 y **no** el link de videollamada. Por defecto, desde ahora hasta 28 días; rango máximo 31 días. Profesor no visible: `404`; sin alias y titular cargados (BR-20): lista vacía | ✅ |
 | GET | `/teachers/me` | T | Perfil propio completo (`TeacherOwnProfileDto`): datos, materias, datos de cobro y `canReceiveBookings` / `missingForBookings` (`APPROVAL`, `SUBJECTS`, `PAYMENT_INFO`). Se puede leer también estando `SUSPENDED` | ✅ |
 | PATCH | `/teachers/me` | T | Edita `bio` y `acceptsPostClassQuestions` (`teacherProfileUpdateSchema`). Tipo, facultad, carrera y año de egreso están verificados con la documentación y no se editan (`400`; se cambian por soporte) | ✅ |
-| PUT | `/teachers/me/subjects/:subjectId` | T | Agrega la materia o **reemplaza** sus precios (`teacherSubjectPricesSchema`): el precio que no se manda deja de ofrecerse. Rango y BR-04: `422 PRICE_OUT_OF_RANGE`. No afecta horarios ni reservas existentes (copian el precio) | ✅ |
+| PUT | `/teachers/me/subjects/:subjectId` | T | Agrega la materia o **reemplaza** sus precios (`teacherSubjectPricesSchema`): el precio que no se manda deja de ofrecerse. Rango y BR-04: `422 PRICE_OUT_OF_RANGE`. Los horarios generados sin reservas pasan al precio nuevo al momento (BE-02); las reservas conservan su importe | ✅ |
 | DELETE | `/teachers/me/subjects/:subjectId` | T | Deja de dictar la materia. `409` si es la única, si tiene horarios abiertos a futuro o si la usa algún bloque de la agenda semanal | ✅ |
 | POST | `/teachers/me/avatar` | T | Sube o reemplaza la foto (`multipart/form-data`, campo `file`, JPG o PNG, máx. 2 MB). Se valida por contenido y se le quitan los metadatos (EXIF/GPS, textos) salvo la orientación | ✅ |
 | DELETE | `/teachers/me/avatar` | T | Borra la foto (`204`) | ✅ |
@@ -415,6 +415,14 @@ Broker local en Docker. Se usa solo para trabajo asíncrono que no debe bloquear
 4. Un cambio incompatible en un payload sube `version`; el consumer soporta la versión anterior hasta vaciar la cola.
 5. Nunca incluir datos personales sensibles en los mensajes.
 
+### Jobs programados
+
+Mientras no exista la mensajería (BE-05), los trabajos periódicos corren dentro de la API con timers, sin dependencias. Se apagan con `SCHEDULED_JOBS_ENABLED=false`.
+
+| Job | Cuándo | Qué hace |
+|---|---|---|
+| Generación de horarios (`SlotGenerationScheduler`, BE-02) | Al arrancar la API (10 s después) y todos los días a las 03:00 (Argentina) | `SlotGenerationService.syncAll()`: para cada profesor aprobado con agenda, crea los horarios que faltan hasta 28 días adelante, actualiza precio, cupos y link de los que no tienen reservas, y quita los que ya no están en la agenda. Nunca borra ni cambia el precio de un horario con reservas activas. Idempotente y con un lock por profesor (`pg_advisory_xact_lock`), así que puede correr en varias instancias a la vez |
+
 ## 10. Variables de entorno
 
 Plantilla completa en [`.env.example`](../.env.example). Nunca se sube `.env`.
@@ -423,6 +431,7 @@ Plantilla completa en [`.env.example`](../.env.example). Nunca se sube `.env`.
 |---|---|
 | `API_PORT`, `WEB_PORT`, `WEB_URL`, `NEXT_PUBLIC_API_URL` | Puertos y URLs entre web y API (`NEXT_PUBLIC_API_URL` la lee la web desde `apps/web/.env.local`) |
 | `API_PUBLIC_URL` | URL pública de la API para links que abre el navegador, como la foto de perfil (por defecto `http://localhost:${API_PORT}/api/v1`) |
+| `SCHEDULED_JOBS_ENABLED` | `false` apaga los jobs programados de la API (por defecto prendidos) |
 | `POSTGRES_*`, `DATABASE_URL` | Base de datos |
 | `RABBITMQ_*`, `RABBITMQ_URL` | Broker |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL` | Sesiones |
