@@ -8,8 +8,11 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import {
+  teacherReviewsQuerySchema,
   teacherSearchSchema,
   type TeacherProfileDto,
+  type TeacherReviewsQuery,
+  type TeacherReviewsResponse,
   type TeacherSearchInput,
   type TeacherSearchResponse,
 } from '@estudioya/shared';
@@ -36,6 +39,15 @@ export class TeachersController {
   @Get(':teacherId')
   getProfile(@Param('teacherId', ParseUUIDPipe) teacherId: string): Promise<TeacherProfileDto> {
     return this.teachers.getProfile(teacherId);
+  }
+
+  /** Reseñas del perfil público, paginadas (FE-06). Profesor no visible: 404. */
+  @Get(':teacherId/reviews')
+  listReviews(
+    @Param('teacherId', ParseUUIDPipe) teacherId: string,
+    @Query(new ZodValidationPipe(teacherReviewsQuerySchema)) query: TeacherReviewsQuery,
+  ): Promise<TeacherReviewsResponse> {
+    return this.teachers.listReviews(teacherId, query);
   }
 
   /**

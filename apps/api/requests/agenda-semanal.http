@@ -103,3 +103,7 @@ X-Requested-With: estudioya
 # (GET /teachers/me → id). Hace falta tener alias y titular cargados (perfil-profesor.http, paso 7).
 # No aparecen los que empiezan dentro de las próximas 2 h (BR-06). Opcional: ?from=…&to=…&subjectId=…
 GET {{baseUrl}}/teachers/REEMPLAZAR-ID-PROFESOR/availability
+
+### 8. Reseñas del perfil público (sin sesión), de a 10. Opcional: ?page=2&pageSize=5
+# Mientras no exista BE-09 (escribir reseñas) la lista viene vacía.
+GET {{baseUrl}}/teachers/REEMPLAZAR-ID-PROFESOR/reviews

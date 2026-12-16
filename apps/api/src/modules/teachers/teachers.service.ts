@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import type {
-  TeacherCardDto,
-  TeacherProfileDto,
-  TeacherSearchInput,
-  TeacherSearchResponse,
-  TeacherSubjectOfferDto,
+import {
+  reviewAuthorName,
+  type TeacherCardDto,
+  type TeacherProfileDto,
+  type TeacherReviewsQuery,
+  type TeacherReviewsResponse,
+  type TeacherSearchInput,
+  type TeacherSearchResponse,
+  type TeacherSubjectOfferDto,
 } from '@estudioya/shared';
 import { notFound } from '../../common/api-problem';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -180,6 +183,58 @@ export class TeachersService {
       graduationYear: row.graduationYear,
       minutesTaught: row.minutesTaught,
       cancellationRate: Number(row.cancellationRate),
+    };
+  }
+
+  /**
+   * Reseñas públicas de un profesor visible, de la más nueva a la más vieja (FE-06).
+   * Del alumno solo sale "Nombre I." (`reviewAuthorName`); nunca su id ni su email.
+   */
+  async listReviews(
+    teacherId: string,
+    query: TeacherReviewsQuery,
+  ): Promise<TeacherReviewsResponse> {
+    const teacher = await this.prisma.teacherProfile.findFirst({
+      where: { id: teacherId, ...visibleTeacher },
+      select: { id: true },
+    });
+    if (!teacher) throw notFound('El profesor no existe.');
+
+    const where: Prisma.ReviewWhereInput = { teacherProfileId: teacherId };
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.review.count({ where }),
+      this.prisma.review.findMany({
+        where,
+        // El id desempata reseñas del mismo instante para que la paginación sea estable.
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        select: {
+          id: true,
+          rating: true,
+          comment: true,
+          createdAt: true,
+          student: { select: { firstName: true, lastName: true } },
+          booking: { select: { slot: { select: { subject: { select: { name: true } } } } } },
+        },
+      }),
+    ]);
+
+    return {
+      data: rows.map((r) => ({
+        id: r.id,
+        rating: r.rating,
+        comment: r.comment,
+        authorName: reviewAuthorName(r.student.firstName, r.student.lastName),
+        subjectName: r.booking.slot.subject.name,
+        createdAt: r.createdAt.toISOString(),
+      })),
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        totalPages: Math.ceil(total / query.pageSize),
+      },
     };
   }
 
