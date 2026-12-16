@@ -38,7 +38,6 @@ export default function PlanesMockupPage() {
                     <>
                       <span className="text-3xl font-bold text-brand-navy">{formatArs(plan.priceCents)}</span>
                       <span className="text-sm text-muted-foreground"> / mes</span>
-                      <span className="block text-xs text-muted-foreground">Precio de ejemplo (D-09)</span>
                     </>
                   )}
                 </p>
@@ -94,16 +93,16 @@ export default function PlanesMockupPage() {
 
       <div className="mt-8 space-y-2">
         <DesignNote>
-          precios de ejemplo según la hipótesis de PLANES §3 (Plus menos que media hora y Pro menos que una hora de clase al precio mínimo). Se
-          definen en D-09 y se validan con la encuesta de PM-07. En la pantalla real vienen de la API (<code>subscription_plans</code>).
+          precios decididos en D-09 (Plus $15.000 y Pro $30.000 por mes). Se validan con la encuesta de PM-07. En la pantalla real vienen de la
+          API (<code>subscription_plans</code>).
         </DesignNote>
         <DesignNote>
-          beneficios de PLANES §2 (⛔ D-10). Plus se vende recién cuando haya contenido (etapa 3) y Pro cuando exista el chat posclase (etapa 4):
+          beneficios de PLANES §2, todavía en revisión (D-10, en pausa). Plus se vende recién cuando haya contenido (etapa 3) y Pro cuando exista el chat posclase (etapa 4):
           hasta entonces el botón dice &quot;Próximamente&quot;.
         </DesignNote>
         <DesignNote>
-          ¿Agregamos el Pase Examen (Pro por 30 días, pago único) y la prueba gratis de 7 días? ⛔ D-13. Si se aprueban, van como una tarjeta
-          debajo de la tabla.
+          Pase Examen (Pro por 30 días, pago único) y prueba gratis de 7 días: aprobados (D-13) si SUB-01 confirma que Mercado Pago los permite.
+          Van como una tarjeta debajo de la tabla.
         </DesignNote>
         <DesignNote>
           &quot;Suscribirme&quot; lleva al checkout de Mercado Pago. Al volver, se muestra &quot;Activando tu plan…&quot; hasta que la API lo confirma

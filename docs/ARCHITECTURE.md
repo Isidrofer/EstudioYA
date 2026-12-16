@@ -1,7 +1,7 @@
 # Arquitectura de EstudioYA
 
 > Documento vivo. Se actualiza en el mismo PR que cambia endpoints, puertos, contratos o reglas.
-> Última actualización: 2026-12-15 · Leyenda de estado: ⬜ planificado · 🟨 en desarrollo · ✅ implementado
+> Última actualización: 2026-12-16 · Leyenda de estado: ⬜ planificado · 🟨 en desarrollo · ✅ implementado
 
 ## Índice
 
@@ -128,11 +128,11 @@ Las marcadas **(por confirmar)** son una propuesta inicial que el equipo debe va
 | BR-15 | Registro solo para mayores de 18 años: se exige declaración explícita y aceptación de términos; se guarda fecha y versión (`adultDeclaredAt`, `termsAcceptedAt`, `termsVersion`). La versión vigente es `CURRENT_TERMS_VERSION` (`packages/shared`), hoy `0.1-borrador` hasta que un abogado revise los textos. | Confirmada |
 | BR-17 | Todo usuario nuevo es `STUDENT`. El rol `TEACHER` solo se asigna al aprobar una solicitud de profesor (BR-11); `ADMIN` se asigna manualmente en la base. | Confirmada |
 | BR-16 | Todas las fechas se almacenan y transmiten en UTC; la interfaz las muestra en `America/Argentina/Buenos_Aires`. | Confirmada |
-| BR-19 | **Suscripción del alumno:** planes Gratis, Plus y Pro ([PLANES](PLANES.md)). Solo para alumnos; no hay plan pago para profesores. Cobro mensual con Mercado Pago Suscripciones. Los beneficios se activan solo con un estado verificado en el backend (webhook firmado + consulta a Mercado Pago), nunca por la redirección del navegador. Baja en cualquier momento: los beneficios siguen hasta `currentPeriodEnd`. Precios: ⛔ D-09 | (precios por definir) |
+| BR-19 | **Suscripción del alumno:** planes Gratis, Plus y Pro ([PLANES](PLANES.md)). Solo para alumnos; no hay plan pago para profesores. Cobro mensual con Mercado Pago Suscripciones. Los beneficios se activan solo con un estado verificado en el backend (webhook firmado + consulta a Mercado Pago), nunca por la redirección del navegador. Baja en cualquier momento: los beneficios siguen hasta `currentPeriodEnd`. Precios: Plus $15.000 y Pro $30.000 por mes (D-09). Beneficios exactos de cada plan: en pausa (D-10) | Confirmada (beneficios en pausa, D-10) |
 | BR-20 | **Datos de cobro del profesor:** alias (6 a 20 caracteres: letras, números, punto y guion) y titular de la cuenta. No se muestran en el perfil público ni en la búsqueda: solo los ve el alumno de una reserva `PENDING_PAYMENT` o `PAYMENT_REPORTED`. | Confirmada |
 | BR-21 | **Beneficios por clave:** cada beneficio es una clave (`content.full`, `exams.solutions`, `chat.post_class`, `ads.hidden`…) asignada a los planes en la base. El código pregunta por la clave, nunca por el nombre del plan. Ninguna función necesaria para buscar, reservar, pagar o reseñar una clase requiere un plan pago. | Confirmada |
-| BR-22 | **Chat posclase (Pro):** solo con profesores que aceptan consultas y con los que el alumno tuvo una clase `COMPLETED`; ventana de 7 días y hasta 3 consultas por clase; el profesor puede cerrarlo ([PLANES §4](PLANES.md#4-chat-posclase-pro)). | (por confirmar, D-12) |
-| BR-23 | **Sin anuncios al lanzar.** Cuando existan, solo en el plan Gratis y nunca en reserva, datos de transferencia, chat, formularios ni páginas de cuenta ([PLANES §6](PLANES.md#6-anuncios-futuro)). | Confirmada (fecha por definir, D-14) |
+| BR-22 | **Chat posclase (Pro):** solo con profesores que aceptan consultas y con los que el alumno tuvo una clase `COMPLETED`; ventana de 7 días y hasta 3 consultas por clase; el profesor puede cerrarlo ([PLANES §4](PLANES.md#4-chat-posclase-pro)). | Confirmada (D-12) |
+| BR-23 | **Sin anuncios al lanzar.** Cuando existan, solo en el plan Gratis y nunca en reserva, datos de transferencia, chat, formularios ni páginas de cuenta ([PLANES §6](PLANES.md#6-anuncios-futuro)). Proveedor: Google (AdSense), con consentimiento de cookies. | Confirmada (D-14; no antes de la etapa 6) |
 
 ## 6. Reglas de contrato de la API
 
@@ -451,13 +451,13 @@ Plantilla completa en [`.env.example`](../.env.example). Nunca se sube `.env`.
 |---|---|---|---|
 | D-01 | Rango de precios por hora (individual y grupal) | ✅ **Resuelta (2026-12-15):** individual $12.500–$25.000; grupal $8.000–$15.000 por alumno (BR-03). Falta pasarlo a `platform_settings` antes de producción (BE-12) | Equipo |
 | D-02 | Reglas marcadas *(por confirmar)*. ✅ **Resuelta (2026-12-15):** BR-06 (10 min para transferir), BR-12 (24 h para que el profesor confirme), BR-13 (cancelación y devolución, sin cambios), BR-04 (grupal menor que individual, se mantiene), BR-09 (`COMPLETED` al terminar el horario sin reclamo abierto) y BR-14 (sin bloqueo de datos de contacto; quedan el filtro de insultos y los reportes) | Las del texto y [ADR 0003 §3](adr/0003-pago-directo-y-suscripciones.md#3-flujo-de-reserva-y-pago-de-una-clase) | Equipo |
-| D-03 | Videollamada | Link externo (Meet/Jitsi) que pega el profesor en el slot | Equipo |
+| D-03 | Videollamada | ✅ **Resuelta (2026-12-16):** por ahora, link externo (Meet, Zoom, Jitsi, etc.) que pega el profesor | Equipo |
 | D-04 | Verificación de profesores | **Resuelta:** revisión manual del admin (BR-18). Definir plazo de respuesta y criterios de rechazo | Equipo |
-| D-05 | Facturación de las suscripciones (plataforma) y de las clases (cada profesor) | Consultar con un contador (ARCA, monotributo). Preguntas en [ADR 0003 §7](adr/0003-pago-directo-y-suscripciones.md#7-implicancias-legales-y-fiscales-para-pm-03) | Contador |
-| D-06 | Términos y condiciones, términos de la suscripción, privacidad (Ley 25.326), Defensa del Consumidor (botones de baja y de arrepentimiento), disputas de pago, licencia del contenido | Consultar con un abogado | Abogado |
-| D-07 | Agenda del profesor: grilla semanal vs. carga manual | Grilla semanal (ver [BACKLOG](BACKLOG.md)) | Equipo |
+| D-05 | Facturación de las suscripciones (plataforma) y de las clases (cada profesor) | ⏸️ **En pausa (2026-12-16).** Consultar con un contador (ARCA, monotributo). Preguntas en [ADR 0003 §7](adr/0003-pago-directo-y-suscripciones.md#7-implicancias-legales-y-fiscales-para-pm-03) | Contador |
+| D-06 | Términos y condiciones, términos de la suscripción, privacidad (Ley 25.326), Defensa del Consumidor (botones de baja y de arrepentimiento), disputas de pago, licencia del contenido, consentimiento de cookies para los anuncios de Google | ⏸️ **En pausa (2026-12-16).** Consultar con un abogado | Abogado |
+| D-07 | Agenda del profesor: grilla semanal vs. carga manual | ✅ **Resuelta (2026-12-16):** grilla semanal que genera los horarios de las próximas 4 semanas | Equipo |
 | ~~D-08~~ | ~~Neto del profesor con split~~ | **Obsoleta:** no hay comisión ([ADR 0003](adr/0003-pago-directo-y-suscripciones.md)) | — |
-| D-09 a D-14 | Precios y beneficios de Plus y Pro, origen del contenido, chat posclase, Pase Examen y prueba gratis, anuncios | Ver [PLANES §11](PLANES.md#11-decisiones-pendientes) | Equipo |
+| D-09 a D-14 | Precios y beneficios de Plus y Pro, origen del contenido, chat posclase, Pase Examen y prueba gratis, anuncios | ✅ Resueltas el 2026-12-16 salvo **D-10 (beneficios, en pausa)**. Ver [PLANES §11](PLANES.md#11-decisiones) | Equipo |
 
 ### Riesgos técnicos
 

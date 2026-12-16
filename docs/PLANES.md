@@ -1,14 +1,14 @@
 # Planes de suscripción (EstudioYA Plus y Pro)
 
 > Propuesta de producto para **acordar en equipo**. Define qué incluye cada plan, en qué orden se construye y qué falta decidir.
-> Última actualización: 2026-12-02 · Decisión de base: [ADR 0003](adr/0003-pago-directo-y-suscripciones.md) · Trabajo: [BACKLOG §8 y §9](BACKLOG.md#8-suscripciones-y-contenido-premium).
+> Última actualización: 2026-12-16 · Decisión de base: [ADR 0003](adr/0003-pago-directo-y-suscripciones.md) · Trabajo: [BACKLOG §8 y §9](BACKLOG.md#8-suscripciones-y-contenido-premium).
 
 ## 1. Principios
 
 1. **Reservar clases es y seguirá siendo gratis.** El alumno le paga la clase directamente al profesor por transferencia y EstudioYA no cobra comisión (BR-01). El precio de la clase lo fija el profesor dentro del rango de la plataforma (BR-03).
 2. **La suscripción es solo para alumnos.** No hay plan pago para profesores: el profesor gana con lo que le transfieren sus alumnos.
 3. **Se cobra por ayudar a estudiar, no por usar la plataforma.** Ninguna función necesaria para buscar, reservar, pagar o reseñar una clase queda detrás de un plan pago.
-4. **Cada plan tiene que valer menos que una clase.** Si la suscripción cuesta más que una hora de clase, el alumno prefiere pagar la clase.
+4. **Cada plan tiene que valer menos que una clase.** Si la suscripción cuesta más que una hora de clase, el alumno prefiere pagar la clase. ⚠️ *Con los precios de D-09 no se cumple (ver §3).*
 5. **Sin anuncios al lanzar.** Más adelante habrá anuncios poco invasivos **solo en el plan Gratis** (§6); los planes pagos nunca los ven.
 6. **Se lanza chico y se agrega valor de a poco.** Ningún beneficio se anuncia antes de que exista.
 
@@ -37,19 +37,20 @@
 | Modalidad | Descripción | Etapa |
 |---|---|---|
 | **Mensual con renovación automática** | Plus o Pro. Se cobra con **Mercado Pago Suscripciones** (ADR 0003 §4). Se puede dar de baja en cualquier momento desde "Mi plan": el beneficio sigue hasta el fin del período pago. | Etapa 2 |
-| **Pase Examen** (propuesta, ⛔ D-13) | Pro por **30 días con un pago único**, sin renovación. Pensado para la época de parciales y finales, cuando el alumno no quiere atarse a una suscripción. Se cobra con Checkout Pro. | A decidir |
-| **Prueba gratis** (propuesta, ⛔ D-13) | 7 días de Plus para alumnos que reservaron al menos una clase. Mercado Pago permite configurar una prueba gratuita en el plan (`free_trial`, a validar en SUB-01). | A decidir |
+| **Pase Examen** (D-13: sí, si SUB-01 confirma que es viable) | Pro por **30 días con un pago único**, sin renovación. Pensado para la época de parciales y finales, cuando el alumno no quiere atarse a una suscripción. Se cobra con Checkout Pro. | A decidir |
+| **Prueba gratis** (D-13: sí, si SUB-01 confirma que es viable) | 7 días de Plus para alumnos que reservaron al menos una clase. Mercado Pago permite configurar una prueba gratuita en el plan (`free_trial`, a validar en SUB-01). | A decidir |
 
-**Precios (⛔ D-09, se validan en PM-07).** Hipótesis de partida, a confirmar con una encuesta a alumnos de la beta:
-- **Plus:** menos que media hora de clase individual al precio mínimo del rango ($12.500 por hora, D-01).
-- **Pro:** menos que una hora de clase individual al precio mínimo del rango.
+**Precios (D-09, decididos el 2026-12-16):**
+- **Plus:** **$15.000 por mes**.
+- **Pro:** **$30.000 por mes**.
+- ⚠️ La hipótesis inicial era que Plus costara menos que media hora de clase individual al precio mínimo ($12.500 por hora, D-01) y Pro menos que una hora. Con estos precios **no se cumple el principio 4** (§1): Pro cuesta más que una hora de clase al precio máximo ($25.000). Revisar el principio o los precios; la encuesta de PM-07 puede ayudar.
 - El precio se guarda en la base (tabla de planes, SUB-02) para poder ajustarlo sin desplegar código. **Un cambio de precio no afecta las suscripciones vigentes hasta su renovación** (a validar cómo lo maneja Mercado Pago, SUB-01).
 
 ## 4. Chat posclase (Pro)
 
 Permite hacer consultas al profesor después de una clase sin reservar otra. Como el profesor **no cobra** por esas consultas, el beneficio tiene que cuidar su tiempo.
 
-Reglas propuestas (⛔ D-12):
+Reglas (D-12, aprobadas el 2026-12-16):
 1. **El profesor elige si participa** con un interruptor en su perfil ("Acepto consultas posclase"). Los que participan llevan una insignia visible en su perfil y en la búsqueda.
 2. Solo con un profesor con el que el alumno tuvo una clase `COMPLETED`.
 3. **Ventana de 7 días** desde el fin de la clase.
@@ -67,17 +68,18 @@ Se dejan para el final porque tienen más riesgos que valor inicial:
 
 ## 6. Anuncios (futuro)
 
-**No se lanza con anuncios.** Cuando se agreguen (etapa 6, ⛔ D-14):
+**No se lanza con anuncios.** Cuando se agreguen (etapa 6, D-14 decidida el 2026-12-16):
 - **Solo plan Gratis.** Los planes pagos nunca ven anuncios (beneficio `ads.hidden`).
 - **Lugares permitidos:** columnas laterales en escritorio y, en celular, un bloque entre resultados de búsqueda (no más de uno cada 8 tarjetas). Siempre con la etiqueta "Publicidad".
 - **Lugares prohibidos:** reserva, datos de transferencia y confirmación de pago; chat; formularios; páginas de cuenta y de alta de profesor.
 - Nada de ventanas emergentes, video con sonido automático ni anuncios que tapen contenido.
-- **Preferencia:** acuerdos directos con comercios cercanos a las facultades (librerías, fotocopiadoras, institutos de idiomas) por sobre redes de anuncios genéricas. Si se usa una red con cookies de terceros, hace falta consentimiento (consulta al abogado).
+- **Proveedor: Google** (AdSense). Usa cookies de terceros, así que hace falta un **banner de consentimiento** antes de mostrar anuncios, y revisar la política de privacidad (consulta al abogado, D-06). Las posiciones y prohibiciones de arriba se configuran en AdSense y en el componente `AdSlot` (ADS-02).
+- *(Descartado por ahora: acuerdos directos con comercios cercanos a las facultades.)*
 - **Hoy:** el diseño ya deja espacio para estas posiciones (no hace falta código hasta la etapa 6).
 
 ## 7. Contenido: de dónde sale
 
-El mayor riesgo de Plus y Pro es **no tener contenido suficiente al lanzar**. Opciones (⛔ D-11):
+El mayor riesgo de Plus y Pro es **no tener contenido suficiente al lanzar**. Opciones (D-11, decidida: ver la propuesta debajo de la tabla):
 
 | Fuente | A favor | En contra |
 |---|---|---|
@@ -85,7 +87,7 @@ El mayor riesgo de Plus y Pro es **no tener contenido suficiente al lanzar**. Op
 | **Profesores de la plataforma** que aportan material voluntariamente | Volumen y calidad; el material los promociona | Sin pago, la motivación es la visibilidad (insignia "Autor", link a su perfil desde el material) |
 | **Alumnos** que comparten sus apuntes | Mucho volumen | Calidad despareja; derechos difíciles de verificar |
 
-**Propuesta:** lanzar con equipo + profesores (insignia "Autor" y link a su perfil en cada material). Todo material pasa por **revisión del admin** antes de publicarse.
+**Decisión (D-11):** lanzar con equipo + profesores (insignia "Autor" y link a su perfil en cada material). Todo material pasa por **revisión del admin** antes de publicarse.
 
 **Reglas de derechos (obligatorias):**
 - Solo se publica material propio del autor o de libre publicación (por ejemplo, modelos de examen que la cátedra publicó). Nada escaneado de libros ni material de cátedra sin permiso.
@@ -130,13 +132,13 @@ Métricas a mirar desde la beta (PM-07):
 
 Si la conversión a Plus es baja, revisar primero el contenido disponible en las materias con más reservas antes de bajar el precio.
 
-## 11. Decisiones pendientes
+## 11. Decisiones
 
-| ID | Decisión | Propuesta |
+| ID | Decisión | Estado (2026-12-16) |
 |---|---|---|
-| D-09 | Precio de Plus y Pro | Hipótesis de §3, validada con encuesta (PM-07) |
-| D-10 | Beneficios exactos de cada plan al lanzar | Tabla de §2 |
-| D-11 | De dónde sale el contenido y reglas de derechos | Equipo + profesores con revisión del admin (§7) |
-| D-12 | Reglas del chat posclase | §4 |
-| D-13 | Pase Examen y prueba gratis | Ambas, a validar en SUB-01 |
-| D-14 | Anuncios: cuándo, con quién y dónde | §6; no antes de la etapa 6 |
+| D-09 | Precio de Plus y Pro | ✅ Plus $15.000 y Pro $30.000 por mes (§3). ⚠️ Revisar el principio 4 |
+| D-10 | Beneficios exactos de cada plan al lanzar | ⏸️ **En pausa.** Referencia: tabla de §2 |
+| D-11 | De dónde sale el contenido y reglas de derechos | ✅ Equipo + profesores con revisión del admin (§7) |
+| D-12 | Reglas del chat posclase | ✅ Las de §4 |
+| D-13 | Pase Examen y prueba gratis | ✅ Ambas, si SUB-01 confirma que son viables |
+| D-14 | Anuncios: cuándo, con quién y dónde | ✅ §6: no antes de la etapa 6, solo plan Gratis, con Google AdSense |
