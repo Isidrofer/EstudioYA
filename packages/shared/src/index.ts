@@ -8,3 +8,4 @@ export * from './schemas/teacher-search';
 export * from './schemas/support';
 export * from './schemas/booking';
 export * from './schemas/teacher-profile';
+export * from './schemas/weekly-availability';

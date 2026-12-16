@@ -92,7 +92,7 @@ Cada módulo vive en `apps/api/src/modules/<nombre>/` con su controller, service
 | `catalog` | Facultades y materias | ✅ |
 | `teachers` | Solicitud de alta de profesor (datos, materias y precios, certificados). Búsqueda y perfil público (`TeachersController`). Perfil del profesor aprobado (`TeacherProfileController`, `teachers/me`): bio, consultas posclase, materias y precios, datos de cobro y foto. Pendiente: ranking real (`rankingScore`) | ✅ |
 | `storage` | Almacenamiento privado de archivos (disco local en desarrollo) | ✅ |
-| `availability` | Slots de disponibilidad del profesor | ⬜ |
+| `availability` | Agenda semanal del profesor (`WeeklyAvailabilityController`, BE-01): bloques de una semana tipo con materia, tipo de clase, duración, cupos y link. Pendiente: generar los horarios reservables (`availability_slots`, BE-02) | 🟨 |
 | `bookings` | Reservas, cupos, cancelaciones, vencimientos, datos de cobro del profesor, aviso y confirmación del pago por transferencia, devoluciones pendientes | ⬜ |
 | `subscriptions` | Planes, checkout y webhooks de Mercado Pago Suscripciones, estado de cada suscripción y beneficios por clave (`EntitlementsService`) | ⬜ |
 | `content` | Material por materia y modelos de examen: subida, revisión del admin y acceso según los beneficios del usuario | ⬜ |
@@ -133,6 +133,7 @@ Las marcadas **(por confirmar)** son una propuesta inicial que el equipo debe va
 | BR-21 | **Beneficios por clave:** cada beneficio es una clave (`content.full`, `exams.solutions`, `chat.post_class`, `ads.hidden`…) asignada a los planes en la base. El código pregunta por la clave, nunca por el nombre del plan. Ninguna función necesaria para buscar, reservar, pagar o reseñar una clase requiere un plan pago. | Confirmada |
 | BR-22 | **Chat posclase (Pro):** solo con profesores que aceptan consultas y con los que el alumno tuvo una clase `COMPLETED`; ventana de 7 días y hasta 3 consultas por clase; el profesor puede cerrarlo ([PLANES §4](PLANES.md#4-chat-posclase-pro)). | Confirmada (D-12) |
 | BR-23 | **Sin anuncios al lanzar.** Cuando existan, solo en el plan Gratis y nunca en reserva, datos de transferencia, chat, formularios ni páginas de cuenta ([PLANES §6](PLANES.md#6-anuncios-futuro)). Proveedor: Google (AdSense), con consentimiento de cookies. | Confirmada (D-14; no antes de la etapa 6) |
+| BR-24 | **Solo clases virtuales.** No hay clases presenciales: toda clase es por videollamada, con el link externo que pega el profesor (D-03). Por eso no existe la modalidad ni el lugar en la agenda ni en los horarios. | Confirmada (2026-12-16) |
 
 ## 6. Reglas de contrato de la API
 
@@ -251,7 +252,7 @@ Prefijo `/api/v1`. *Acceso:* **P** público · **S** estudiante · **T** profeso
 
 | Método | Ruta | Acceso | Descripción | Estado |
 |---|---|---|---|---|
-| GET | `/teachers` | P | Búsqueda de profesores `APPROVED` con cuenta activa (`Paginated<TeacherCardDto>`). Filtros: `facultyId` (facultad de la materia), `subjectId`, `classType`, `minPrice` y `maxPrice` (centavos por hora), `minRating`, `sort` (`recommended` por defecto, `price_asc`, `price_desc`, `rating_desc`), `page`, `pageSize`. Los filtros de materia, tipo de clase y precio se evalúan sobre la **misma** materia del profesor. Sin `modality` por ahora (la modalidad vive en los horarios, no en la materia). Ver nota abajo | ✅ |
+| GET | `/teachers` | P | Búsqueda de profesores `APPROVED` con cuenta activa (`Paginated<TeacherCardDto>`). Filtros: `facultyId` (facultad de la materia), `subjectId`, `classType`, `minPrice` y `maxPrice` (centavos por hora), `minRating`, `sort` (`recommended` por defecto, `price_asc`, `price_desc`, `rating_desc`), `page`, `pageSize`. Los filtros de materia, tipo de clase y precio se evalúan sobre la **misma** materia del profesor. Sin filtro de modalidad: todas las clases son virtuales (BR-24). Ver nota abajo | ✅ |
 | GET | `/teachers/:teacherId` | P | Perfil público (`TeacherProfileDto`): bio, materias con precios y estadísticas. Profesor inexistente o no aprobado: `404` | ✅ |
 | GET | `/teachers/:teacherId/avatar` | P | Foto de perfil (JPG o PNG) de un profesor visible; `404` si no tiene. La URL de los DTOs (`avatarUrl`) lleva `?v=` y cambia con cada foto. Responde con `Cache-Control: public, max-age=86400` y `Cross-Origin-Resource-Policy: cross-origin` (para mostrarla desde la web) | ✅ |
 | GET | `/teachers/:teacherId/reviews` | P | Reseñas paginadas | ⬜ |
@@ -259,11 +260,16 @@ Prefijo `/api/v1`. *Acceso:* **P** público · **S** estudiante · **T** profeso
 | GET | `/teachers/me` | T | Perfil propio completo (`TeacherOwnProfileDto`): datos, materias, datos de cobro y `canReceiveBookings` / `missingForBookings` (`APPROVAL`, `SUBJECTS`, `PAYMENT_INFO`). Se puede leer también estando `SUSPENDED` | ✅ |
 | PATCH | `/teachers/me` | T | Edita `bio` y `acceptsPostClassQuestions` (`teacherProfileUpdateSchema`). Tipo, facultad, carrera y año de egreso están verificados con la documentación y no se editan (`400`; se cambian por soporte) | ✅ |
 | PUT | `/teachers/me/subjects/:subjectId` | T | Agrega la materia o **reemplaza** sus precios (`teacherSubjectPricesSchema`): el precio que no se manda deja de ofrecerse. Rango y BR-04: `422 PRICE_OUT_OF_RANGE`. No afecta horarios ni reservas existentes (copian el precio) | ✅ |
-| DELETE | `/teachers/me/subjects/:subjectId` | T | Deja de dictar la materia. `409` si es la única o si tiene horarios abiertos a futuro | ✅ |
+| DELETE | `/teachers/me/subjects/:subjectId` | T | Deja de dictar la materia. `409` si es la única, si tiene horarios abiertos a futuro o si la usa algún bloque de la agenda semanal | ✅ |
 | POST | `/teachers/me/avatar` | T | Sube o reemplaza la foto (`multipart/form-data`, campo `file`, JPG o PNG, máx. 2 MB). Se valida por contenido y se le quitan los metadatos (EXIF/GPS, textos) salvo la orientación | ✅ |
 | DELETE | `/teachers/me/avatar` | T | Borra la foto (`204`) | ✅ |
-| POST | `/teachers/me/availability` | T | Crea slot (`subjectId`, `classType`, `modality`, `startsAt`, `endsAt`, cupos) | ⬜ |
+| POST | `/teachers/me/availability` | T | Crea slot (`subjectId`, `classType`, `startsAt`, `endsAt`, cupos, link) | ⬜ |
 | DELETE | `/teachers/me/availability/:slotId` | T | Cancela slot (cancela sus reservas; las ya pagadas quedan con devolución pendiente, BR-13) | ⬜ |
+| GET | `/teachers/me/weekly-availability` | T | Agenda semanal (`WeeklyAvailabilityDto`): bloques ordenados por día y hora, con `classesPerWeek`. Horas `HH:MM` en hora de Argentina; `weekday` 1 = lunes … 7 = domingo. Se puede leer también estando `SUSPENDED` | ✅ |
+| PUT | `/teachers/me/weekly-availability` | T | Reemplaza la agenda completa en una transacción (`weeklyAvailabilitySchema`, hasta 50 bloques; `{ blocks: [] }` la vacía). Bloques que se pisan el mismo día: `400` en el bloque que se pisa | ✅ |
+| POST | `/teachers/me/weekly-availability` | T | Agrega un bloque (`weeklyAvailabilityBlockSchema`): día, `startTime`/`endTime` en punto o y media (fin hasta `24:00`), materia, `classType`, `modality`, `classDurationMinutes` (60, 90 o 120; el bloque tiene que partirse en clases enteras), cupos (grupal: 2 a 20) y `meetingUrl` https, obligatorio (D-03; todas las clases son virtuales, BR-24). La materia tiene que estar en su perfil con precio para ese tipo de clase (`400`). Si se pisa con otro bloque del mismo día: `409` | ✅ |
+| PUT | `/teachers/me/weekly-availability/:blockId` | T | Reemplaza un bloque (mismas reglas). `404` si no es suyo | ✅ |
+| DELETE | `/teachers/me/weekly-availability/:blockId` | T | Borra un bloque (`204`) | ✅ |
 | GET · PUT | `/teachers/me/payment-info` | T | Lee / guarda alias y titular juntos (`teacherPaymentInfoSchema`). Obligatorios para recibir reservas (BR-20) | ✅ |
 
 > **Nota sobre la búsqueda:** el orden `recommended` usa `rankingScore` (hoy 0 para todos) y desempata por fecha de aprobación. Los órdenes por precio se calculan en memoria sobre filas livianas (id + precios) de los profesores que cumplen los filtros, y recién después se cargan los datos completos de la página pedida. Es suficiente para la beta; si el volumen crece, mover ese paso a SQL. `rankingScore`, el estado y los datos de cobro nunca se exponen.
