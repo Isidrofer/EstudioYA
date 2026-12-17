@@ -20,6 +20,21 @@ function AdminLink({ className, onNavigate }: { className: string; onNavigate?: 
   );
 }
 
+/** "Dar clases": a quien ya es profesor lo lleva a su perfil (FE-21); al resto, a la solicitud. */
+function TeachLink({ className, onNavigate }: { className: string; onNavigate?: () => void }) {
+  const { user } = useSession();
+  const teacher = user?.role === "TEACHER";
+  return (
+    <Link
+      href={teacher ? "/mi-perfil" : "/quiero-ser-profesor"}
+      onClick={onNavigate}
+      className={className}
+    >
+      {teacher ? "Mi perfil de profe" : "Dar clases"}
+    </Link>
+  );
+}
+
 /** "Mis reservas" (FE-10): para cualquier usuario logueado que no sea admin. */
 function BookingsLink({ className, onNavigate }: { className: string; onNavigate?: () => void }) {
   const { user } = useSession();
@@ -208,12 +223,7 @@ export default function Header() {
           >
             Explorar
           </Link>
-          <Link
-            href="/quiero-ser-profesor"
-            className="text-sm font-medium text-white/90 transition-colors hover:text-white"
-          >
-            Dar clases
-          </Link>
+          <TeachLink className="text-sm font-medium text-white/90 transition-colors hover:text-white" />
           <BookingsLink className="text-sm font-medium text-white/90 transition-colors hover:text-white" />
           <PaymentsLink className="text-sm font-medium text-white/90 transition-colors hover:text-white" />
           <AdminLink className="text-sm font-medium text-white/90 transition-colors hover:text-white" />
@@ -282,13 +292,10 @@ export default function Header() {
               </Link>
             </li>
             <li>
-              <Link
-                href="/quiero-ser-profesor"
+              <TeachLink
                 className="block text-sm font-medium text-white/90 hover:text-white"
-                onClick={() => setMenuAbierto(false)}
-              >
-                Dar clases
-              </Link>
+                onNavigate={() => setMenuAbierto(false)}
+              />
             </li>
             <BookingsLinkItem onNavigate={() => setMenuAbierto(false)} />
             <PaymentsLinkItem onNavigate={() => setMenuAbierto(false)} />

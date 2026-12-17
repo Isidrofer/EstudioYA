@@ -2,9 +2,10 @@
 
 import { PlusIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useMemo, useState } from "react";
-import { PRICE_RANGE_CENTS, formatArs, type SubjectDto } from "@estudioya/shared";
+import type { SubjectDto } from "@estudioya/shared";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GROUP_PRICE_HINT, INDIVIDUAL_PRICE_HINT } from "@/lib/prices";
 import { cn } from "@/lib/utils";
 import { FieldMessage, describedBy } from "./fields";
 import type { ApplicationValues, ErrorMap, SubjectOfferValues } from "./form-state";
@@ -74,8 +75,8 @@ function PriceField({
   );
 }
 
-const individualHint = `Entre ${formatArs(PRICE_RANGE_CENTS.INDIVIDUAL.min)} y ${formatArs(PRICE_RANGE_CENTS.INDIVIDUAL.max)}`;
-const groupHint = `Entre ${formatArs(PRICE_RANGE_CENTS.GROUP.min)} y ${formatArs(PRICE_RANGE_CENTS.GROUP.max)}`;
+const individualHint = INDIVIDUAL_PRICE_HINT;
+const groupHint = GROUP_PRICE_HINT;
 
 /** Paso 2: materias que da y su precio por hora (individual y/o grupal por alumno). */
 export default function StepSubjects({
