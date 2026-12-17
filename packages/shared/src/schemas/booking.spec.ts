@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { paymentAliasSchema } from './booking';
+import { paymentAliasSchema, teacherPaymentInfoSchema } from './booking';
 
 describe('paymentAliasSchema', () => {
   it.each(['juan.perez', 'MI-ALIAS.MP', 'abc123', 'a.b-c.d', 'x'.repeat(6), 'y'.repeat(20)])(
@@ -47,5 +47,34 @@ describe('paymentAliasSchema', () => {
   it('rechaza valores que no son texto', () => {
     expect(paymentAliasSchema.safeParse(12345678).success).toBe(false);
     expect(paymentAliasSchema.safeParse(null).success).toBe(false);
+  });
+});
+
+describe('teacherPaymentInfoSchema', () => {
+  it('acepta alias y titular, sin espacios de más', () => {
+    expect(
+      teacherPaymentInfoSchema.parse({
+        paymentAlias: ' lucia.mp ',
+        paymentHolderName: ' Lucía Pérez ',
+      }),
+    ).toEqual({ paymentAlias: 'lucia.mp', paymentHolderName: 'Lucía Pérez' });
+  });
+
+  it('explica en español un titular demasiado corto o largo', () => {
+    const short = teacherPaymentInfoSchema.safeParse({
+      paymentAlias: 'lucia.mp',
+      paymentHolderName: ' Al ',
+    });
+    expect(short.success).toBe(false);
+    expect(short.error?.issues[0]?.message).toBe(
+      'Escribí el nombre del titular (mínimo 3 caracteres)',
+    );
+    const long = teacherPaymentInfoSchema.safeParse({
+      paymentAlias: 'lucia.mp',
+      paymentHolderName: 'a'.repeat(121),
+    });
+    expect(long.error?.issues[0]?.message).toBe(
+      'El nombre del titular puede tener hasta 120 caracteres',
+    );
   });
 });

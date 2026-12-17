@@ -45,6 +45,31 @@ function BookingsLinkItem({ onNavigate }: { onNavigate: () => void }) {
   );
 }
 
+/** "Cobros" (FE-19): panel de pagos por confirmar y devoluciones, solo para profesores. */
+function PaymentsLink({ className, onNavigate }: { className: string; onNavigate?: () => void }) {
+  const { user } = useSession();
+  if (user?.role !== "TEACHER") return null;
+  return (
+    <Link href="/cobros" onClick={onNavigate} className={className}>
+      Cobros
+    </Link>
+  );
+}
+
+/** `PaymentsLink` dentro de un `<li>` para el menú de celular. */
+function PaymentsLinkItem({ onNavigate }: { onNavigate: () => void }) {
+  const { user } = useSession();
+  if (user?.role !== "TEACHER") return null;
+  return (
+    <li>
+      <PaymentsLink
+        className="block text-sm font-medium text-white/90 hover:text-white"
+        onNavigate={onNavigate}
+      />
+    </li>
+  );
+}
+
 /** `AdminLink` dentro de un `<li>` para el menú de celular (sin `<li>` vacío si no es admin). */
 function AdminLinkItem({ onNavigate }: { onNavigate: () => void }) {
   const { user } = useSession();
@@ -190,6 +215,7 @@ export default function Header() {
             Dar clases
           </Link>
           <BookingsLink className="text-sm font-medium text-white/90 transition-colors hover:text-white" />
+          <PaymentsLink className="text-sm font-medium text-white/90 transition-colors hover:text-white" />
           <AdminLink className="text-sm font-medium text-white/90 transition-colors hover:text-white" />
           <AccountActions />
         </nav>
@@ -265,6 +291,7 @@ export default function Header() {
               </Link>
             </li>
             <BookingsLinkItem onNavigate={() => setMenuAbierto(false)} />
+            <PaymentsLinkItem onNavigate={() => setMenuAbierto(false)} />
             <AdminLinkItem onNavigate={() => setMenuAbierto(false)} />
             <li>
               <AccountActions mobile onNavigate={() => setMenuAbierto(false)} />

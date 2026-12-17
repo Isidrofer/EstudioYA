@@ -481,9 +481,16 @@ export default function BookingDetail({ bookingId }: { bookingId: string }) {
         {isStudent ? (
           <StatusSection booking={b} />
         ) : (
-          <p className="rounded-lg bg-muted p-4 text-sm">
-            Sos el profe de esta clase. Alumno: {b.student.firstName} {b.student.lastName}.
-          </p>
+          <div className="space-y-2 rounded-lg bg-muted p-4 text-sm">
+            <p>
+              Sos el profe de esta clase. Alumno: {b.student.firstName} {b.student.lastName}.
+            </p>
+            {(b.canConfirm || b.canReject || b.canMarkRefundDone) && (
+              <Link href="/cobros" className={buttonVariants({ variant: "outline" })}>
+                {b.canMarkRefundDone ? "Ir a devoluciones pendientes" : "Confirmar el pago en Cobros"}
+              </Link>
+            )}
+          </div>
         )}
 
         {isStudent && isActiveBookingStatus(b.status) && (
