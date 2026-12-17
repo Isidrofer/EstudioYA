@@ -100,7 +100,7 @@ Cada módulo vive en `apps/api/src/modules/<nombre>/` con su controller, service
 | `reviews` | Reseñas y recálculo de puntaje | ⬜ |
 | `support` | FAQ y tickets de contacto, incluida su gestión desde el admin (`/admin/faq`, `/admin/support/tickets`) | 🟨 |
 | `admin` | Revisión manual de solicitudes de profesores. Pendiente: configuración y moderación (la gestión de soporte y FAQ vive en `support`) | ✅ |
-| `messaging` | Publicador del outbox y consumers de RabbitMQ (transversal) | ⬜ |
+| `messaging` | Conexión con RabbitMQ, topología, publicador del outbox y base para los consumers (reintentos, dead-letter y deduplicación) — BE-05. Vive en `src/messaging/` (transversal, global) | ✅ |
 
 **Regla de dependencias:** un módulo usa a otro solo a través de su `Service` exportado o de eventos. Nunca consulta directamente las tablas de otro módulo.
 
@@ -232,7 +232,7 @@ Prefijo `/api/v1`. *Acceso:* **P** público · **S** estudiante · **T** profeso
 
 | Método | Ruta | Acceso | Descripción | Estado |
 |---|---|---|---|---|
-| GET | `/health` | P | Estado del servicio | ✅ |
+| GET | `/health` | P | Estado del servicio, de la mensajería (`messaging`) y eventos sin publicar (`outboxPending`) | ✅ |
 
 ### Autenticación
 
@@ -386,22 +386,27 @@ Prefijo `/api/v1`. *Acceso:* **P** público · **S** estudiante · **T** profeso
 
 Broker local en Docker. Se usa solo para trabajo asíncrono que no debe bloquear la request ni perderse.
 
-**Topología**
+Implementada en `apps/api/src/messaging/` (BE-05): `RabbitMqService` (conexión con reconexión automática de amqplib, topología, publicación con confirmación y consumers) y `OutboxPublisher`. Si el broker no está, la API arranca y responde igual; los eventos esperan en el outbox. `GET /health` muestra `messaging` (`connected`, `disconnected`, `connecting` o `disabled`) y `outboxPending`. Se apaga con `MESSAGING_ENABLED=false` o sin `RABBITMQ_URL`.
+
+**Topología** (todo durable; la declara la API al conectar, en `topology.ts`)
 
 | Elemento | Valor |
 |---|---|
-| Exchange principal | `estudioya.events` (tipo `topic`, durable) |
-| Exchange de errores | `estudioya.dlx` (tipo `topic`, durable) |
-| Colas | durables, con `x-dead-letter-exchange = estudioya.dlx` |
-| Reintentos | hasta 5 con espera creciente; luego a la cola `*.dead` para revisión manual |
+| Exchange principal | `estudioya.events` (`topic`): el outbox publica acá con la routing key del evento |
+| Reintentos | Exchange `estudioya.retry` (`topic`) y colas de espera `estudioya.retry.5s`, `.30s`, `.2m`, `.10m` y `.30m`, cada una con su TTL. Al vencer, el mensaje vuelve por `estudioya.requeue` (`topic`) con la routing key `<espera>.<cola>`, y cada cola escucha `*.<cola>`: vuelve solo a la cola que falló |
+| Errores | Exchange `estudioya.dlx` (`topic`) y una cola `<cola>.dead` por cola, para revisión manual. Llegan los mensajes que fallaron 5 reintentos (con el último error en el header `x-estudioya-error`) y los que no cumplen el contrato |
+| Colas de la aplicación | Durables, con `x-dead-letter-exchange = estudioya.dlx` y `x-dead-letter-routing-key = <cola>` |
+| Reintentos por mensaje | Hasta 5 (5 s, 30 s, 2 min, 10 min, 30 min), contados en el header `x-estudioya-attempt`; después, a `<cola>.dead` |
+| Consumers | `RabbitMqService.consume(cola, handler)`, un canal por consumer, `prefetch` 10. Cada evento se procesa una vez por cola aunque llegue repetido (`processed_events`) |
 
-| Cola | Routing key(s) | Productor | Consumidor / acción |
-|---|---|---|---|
-| `subscriptions.webhook` | `subscription.webhook.received` | `subscriptions` (controller del webhook) | Consulta la suscripción y sus pagos en Mercado Pago y actualiza `subscriptions` y `subscription_payments` |
-| `bookings.expire` | `booking.created`, `booking.payment_reported` (con TTL hasta el vencimiento → DLX) | `bookings` | Pasa a `EXPIRED` las reservas sin aviso de pago (BR-06), recuerda al profesor que confirme y cancela las no confirmadas al inicio de la clase (BR-12) |
-| `notifications.email` | `booking.created`, `booking.payment_reported`, `booking.confirmed`, `booking.rejected`, `booking.cancelled`, `booking.reminder`, `subscription.activated`, `subscription.payment_failed`, `subscription.cancelled`, `teacher.approved`, `support.ticket.created`, … | varios | Envía el email correspondiente |
-| `ratings.recalculate` | `review.created`, `booking.completed`, `booking.cancelled` | `reviews`, `bookings` | Recalcula estadísticas y `rankingScore` del profesor |
-| `chat.moderation` | `message.created` | `chat` | Revisión asíncrona de mensajes (patrones que el filtro síncrono no detecta) |
+| Cola | Routing key(s) | Productor | Consumidor / acción | Estado |
+|---|---|---|---|---|
+| `notifications.email` | `teacher.approved`, `teacher.rejected`, `booking.created`, `booking.payment_reported`, `booking.confirmed`, `booking.rejected`, `booking.cancelled`, `booking.expired`, `booking.confirmation_reminder`, `booking.refund_done`, `support.ticket.created` | `admin`, `bookings`, `support` | Envía el email correspondiente (BE-06) | Declarada; los eventos se acumulan hasta que llegue el consumer de BE-06 |
+| `subscriptions.webhook` | `subscription.webhook.received` | `subscriptions` (controller del webhook) | Consulta la suscripción y sus pagos en Mercado Pago y actualiza `subscriptions` y `subscription_payments` | Con SUB-03 |
+| `ratings.recalculate` | `review.created`, `booking.completed`, `booking.cancelled` | `reviews`, `bookings` | Recalcula estadísticas y `rankingScore` del profesor | Con BE-09 |
+| `chat.moderation` | `message.created` | `chat` | Revisión asíncrona de mensajes (patrones que el filtro síncrono no detecta) | Con BE-10 |
+
+> El vencimiento de reservas, el recordatorio al profesor y las cancelaciones de BR-12 y BR-13 **no** usan una cola con TTL (la cola `bookings.expire` del diseño original): los hace el job `BookingJobsScheduler` (ver *Jobs programados*), que es idempotente y no depende de que RabbitMQ esté arriba. Los eventos que escribe sí pasan por la mensajería.
 
 **Contrato de los mensajes** (envoltorio común, JSON):
 
@@ -417,15 +422,15 @@ Broker local en Docker. Se usa solo para trabajo asíncrono que no debe bloquear
 
 **Reglas**
 
-1. **Outbox:** el evento se inserta en `outbox_events` en la misma transacción del cambio de negocio; un publicador lo envía a RabbitMQ y marca `publishedAt`. Garantiza *al menos una vez*.
-2. **Los consumers deben ser idempotentes** (pueden recibir el mismo `eventId` dos veces).
+1. **Outbox:** el evento se inserta en `outbox_events` en la misma transacción del cambio de negocio; `OutboxPublisher` lo envía a RabbitMQ (cada segundo, de a 100, en orden de creación, esperando la confirmación del broker) y marca `publishedAt`. Toma las filas con `FOR UPDATE SKIP LOCKED`, así que puede correr en varias instancias. Si una publicación falla suma `attempts` y corta la vuelta, para no adelantar eventos posteriores. Garantiza *al menos una vez*. Los eventos publicados y los de `processed_events` se borran a los 30 días.
+2. **Los consumers deben ser idempotentes** (pueden recibir el mismo `eventId` dos veces). `RabbitMqService` ya descarta los repetidos con `processed_events`, pero si el handler falla después de hacer su trabajo, el evento se reintenta.
 3. Los payloads llevan **IDs, no copias de datos**; el consumer lee el estado actual de la base.
 4. Un cambio incompatible en un payload sube `version`; el consumer soporta la versión anterior hasta vaciar la cola.
 5. Nunca incluir datos personales sensibles en los mensajes.
 
 ### Jobs programados
 
-Mientras no exista la mensajería (BE-05), los trabajos periódicos corren dentro de la API con timers, sin dependencias. Se apagan con `SCHEDULED_JOBS_ENABLED=false`.
+Los trabajos periódicos corren dentro de la API con timers, sin depender de RabbitMQ (se decidió mantenerlos así con BE-05: son idempotentes y siguen andando aunque el broker esté caído). Se apagan con `SCHEDULED_JOBS_ENABLED=false`.
 
 | Job | Cuándo | Qué hace |
 |---|---|---|
@@ -443,6 +448,7 @@ Plantilla completa en [`.env.example`](../.env.example). Nunca se sube `.env`.
 | `SCHEDULED_JOBS_ENABLED` | `false` apaga los jobs programados de la API (por defecto prendidos) |
 | `POSTGRES_*`, `DATABASE_URL` | Base de datos |
 | `RABBITMQ_*`, `RABBITMQ_URL` | Broker |
+| `MESSAGING_ENABLED` | `false` apaga la mensajería (publicador del outbox y consumers); también se apaga si `RABBITMQ_URL` está vacío. Los eventos quedan en el outbox |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL` | Sesiones |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Login con Google |
 | `MP_PLATFORM_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Mercado Pago Suscripciones (cuenta de EstudioYA) |

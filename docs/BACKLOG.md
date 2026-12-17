@@ -14,7 +14,8 @@
 - Alta de profesores: solicitud con materias y precios, subida de certificados y revisión del admin (aprobar/rechazar).
 - Agenda semanal del profesor (BE-01) y horarios reservables generados a partir de ella (BE-02): `/teachers/me/weekly-availability`, job diario y consulta pública `GET /teachers/:teacherId/availability`.
 - Reservas (BE-04): reservar, ver mis reservas (como alumno o profesor), detalle y cancelación según BR-13 en `/bookings`.
-- Pago por transferencia (BE-08): "ya transferí" con comprobante, confirmar, rechazar y marcar devolución hecha en `/bookings/:id/…`, y un job cada minuto que vence reservas, recuerda al profesor, cancela las no confirmadas al inicio (BR-12) y las grupales sin mínimo (BR-13). Los emails llegan con BE-05/BE-06.
+- Pago por transferencia (BE-08): "ya transferí" con comprobante, confirmar, rechazar y marcar devolución hecha en `/bookings/:id/…`, y un job cada minuto que vence reservas, recuerda al profesor, cancela las no confirmadas al inicio (BR-12) y las grupales sin mínimo (BR-13). Los emails llegan con BE-06.
+- Mensajería (BE-05): conexión con RabbitMQ con reconexión automática, publicador del outbox (todos los eventos que escribe la API llegan al broker), reintentos con espera creciente, colas `.dead` y deduplicación de eventos para los consumers. La cola `notifications.email` ya junta los eventos para los emails de BE-06.
 - Búsqueda de profesores (BE-03): `GET /teachers` con filtros, orden y paginación, y perfil público `GET /teachers/:teacherId`.
 - Soporte (BE-11): FAQ pública, formulario de contacto y su gestión desde el admin.
 - Frontend (FE-01, FE-02): base visual, layout y página de inicio; cliente de la API (`apps/web/src/lib/api.ts`), TanStack Query y hook `useSession()`.
@@ -37,7 +38,7 @@
 - Perfil del profesor aprobado (BE-13): `GET/PATCH /teachers/me` (bio y consultas posclase), materias y precios, datos de cobro (alias y titular) y foto de perfil pública sin metadatos. Ver `apps/api/requests/perfil-profesor.http`.
 - Base preparada para pagos por transferencia (BE-17): sin comisión en el código ni en la base, estados `PAYMENT_REPORTED` y `REJECTED`, alias y titular del profesor, `paymentAliasSchema` y `BOOKING_STATUSES` en `packages/shared`.
 
-**Todavía no existe:** emails de reservas (BE-05, BE-06), suscripciones, contenido premium, chat y reseñas.
+**Todavía no existe:** emails (BE-06; los eventos ya se publican en RabbitMQ), suscripciones, contenido premium, chat y reseñas.
 
 ## 2. Cómo trabajar con este backlog
 
@@ -207,7 +208,7 @@ Investigación terminada. Resultado: [`docs/adr/0002-pagos-mercado-pago.md`](adr
 | BE-01 | ✅ **Agenda semanal del profesor:** tabla `weekly_availability` (día, horario, materia, tipo de clase, duración de cada clase, cupos y link de videollamada; solo clases virtuales, BR-24) y endpoints `GET/PUT/POST /teachers/me/weekly-availability` y `PUT/DELETE …/:blockId`. Una materia, un tipo de clase y una duración por bloque (decidido el 2026-12-16). Prueba manual: `apps/api/requests/agenda-semanal.http` | P1 | L | — |
 | BE-02 | ✅ **Generación de horarios reservables:** `SlotGenerationService` crea y sincroniza los `availability_slots` de los próximos 28 días a partir de la agenda semanal: al guardar la agenda, al cambiar precios y con un job diario (03:00 y al arrancar). Nunca toca precio ni cupos de un horario con reservas activas ni lo borra. Consulta pública `GET /teachers/:teacherId/availability` (para FE-06). Prueba manual: `apps/api/requests/agenda-semanal.http` | P1 | M | BE-01 |
 | BE-04 | ✅ **Reservas:** `POST /bookings` (lock del profesor + bloqueo del horario) devuelve monto, `paymentDueAt` y alias y titular del profesor; `GET /bookings` (como alumno o profesor, próximas o pasadas), `GET /bookings/:id` y `POST /bookings/:id/cancel` según BR-13 (marca `refundDue`). Las pendientes vencidas dejan de ocupar lugar al momento. Prueba manual: `apps/api/requests/reservas.http` | P1 | L | BE-02, BE-17 |
-| BE-05 | **Mensajería:** módulo RabbitMQ (exchange, colas, reintentos y dead-letter) y publicador del patrón *outbox* (ya se escriben eventos `teacher.approved` y `teacher.rejected` que nadie publica todavía) | P1 | L | — |
+| BE-05 | ✅ **Mensajería:** módulo RabbitMQ (exchange, colas, reintentos y dead-letter) y publicador del patrón *outbox*. Hecho en `apps/api/src/messaging/`: topología, `OutboxPublisher`, `RabbitMqService.consume()` con deduplicación (`processed_events`) y estado en `/health`. Los jobs de reservas siguen con timers | P1 | L | — |
 | BE-06 | **Emails** (Mailpit en desarrollo): aprobación/rechazo de profesor; reserva creada (al profesor), pago informado, confirmada, rechazada, cancelada y recordatorio de clase; avisos de suscripción (SUB-05) | P1 | M | BE-05 |
 | BE-08 | ✅ **Datos de cobro y confirmación de pagos por transferencia:** `GET/PUT /teachers/me/payment-info` (ya estaba con BE-13); `POST /bookings/:id/payment-report` (comprobante opcional, `multipart/form-data`); `GET /bookings/:id/payment-proof` (profesor de la reserva y admin); `POST /bookings/:id/confirm`, `POST /bookings/:id/reject` y `POST /bookings/:id/refund-done`; job cada minuto con vencimiento (`PENDING_PAYMENT` → `EXPIRED`), recordatorio al profesor a las 24 h, cancelación al inicio si no confirmó (BR-12) y cancelación de grupales sin mínimo (BR-13); eventos en el outbox (los emails los manda BE-06). Prueba manual: `apps/api/requests/reservas.http` | P1 | L | BE-04, BE-05 |
 | BE-09 | **Reseñas y ranking:** `POST /bookings/:id/review` (solo clases completadas), recálculo de puntaje, horas, tasa de cancelación y **tasa de pagos rechazados o sin confirmar** según BR-10 | P2 | M | BE-04, BE-05 |
@@ -271,8 +272,8 @@ Detalle de producto en [PLANES](PLANES.md); decisión técnica en [ADR 0003 §4]
 
 ## 11. Orden sugerido
 
-1. **Hecho:** PM-01, PM-02, PM-09, BE-01, BE-02, BE-04, BE-08, BE-13, BE-15 (salvo los tests de beneficios, que se suman con SUB-04), BE-17, FE-05, FE-06, FE-07, FE-08, FE-10, FE-19, FE-20 y FE-21. Decisiones D-01 a D-14 resueltas, salvo D-10, D-05 y D-06 (en pausa).
-2. **Etapa 1 · Reservas con transferencia:** ~~BE-01, BE-02 → BE-04 → BE-08 → FE-10 → FE-19~~. En paralelo: ~~FE-05, FE-06, FE-08, FE-21~~, BE-05, BE-06.
+1. **Hecho:** PM-01, PM-02, PM-09, BE-01, BE-02, BE-04, BE-05, BE-08, BE-13, BE-15 (salvo los tests de beneficios, que se suman con SUB-04), BE-17, FE-05, FE-06, FE-07, FE-08, FE-10, FE-19, FE-20 y FE-21. Decisiones D-01 a D-14 resueltas, salvo D-10, D-05 y D-06 (en pausa).
+2. **Etapa 1 · Reservas con transferencia:** ~~BE-01, BE-02 → BE-04 → BE-08 → FE-10 → FE-19~~. En paralelo: ~~FE-05, FE-06, FE-08, FE-21, BE-05~~, BE-06.
 3. **Etapa 2 · Suscripciones** (sin vender todavía): SUB-01 → SUB-02 → SUB-03, SUB-04, SUB-05 → FE-16, FE-17.
 4. **Etapa 3 · Contenido:** CNT-01 → CNT-02, CNT-03 → FE-18; PM-08 y CNT-04 → **se abre la venta de Plus**.
 5. **Etapa 4 · Comunidad:** BE-09, FE-12 (reseñas y ranking) → BE-10, FE-11 (chat) → SUB-07 → **se abre la venta de Pro**.

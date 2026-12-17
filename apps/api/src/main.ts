@@ -8,6 +8,9 @@ import { ProblemDetailsFilter } from './common/problem-details.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  // Corre los `onApplicationShutdown` al recibir SIGTERM/SIGINT: cierra la conexión con RabbitMQ
+  // y frena los jobs y el publicador del outbox antes de salir.
+  app.enableShutdownHooks();
 
   app.setGlobalPrefix('api/v1');
   app.use(helmet());
