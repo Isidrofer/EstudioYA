@@ -29,7 +29,10 @@ import {
   type QueueName,
 } from './topology';
 
-/** Mensajes sin confirmar que un consumer puede tener a la vez. */
+/**
+ * Mensajes que el broker le adelanta a cada consumer. Se procesan de a uno y en el orden en que
+ * llegan (ej. el email de "clase cancelada" antes que el de "te devolvieron la plata").
+ */
 const CONSUMER_PREFETCH = 10;
 
 export type MessagingStatus = 'disabled' | 'connecting' | 'connected' | 'disconnected';
@@ -48,7 +51,8 @@ interface Consumer {
  *
  * Se apaga con `MESSAGING_ENABLED=false` o si falta `RABBITMQ_URL` (por ejemplo, en tests).
  *
- * Consumers: `consume(cola, handler)`. Cada evento se procesa una sola vez por cola aunque llegue
+ * Consumers: `consume(cola, handler)`. Los mensajes de una cola se procesan de a uno, en el orden en
+ * que llegan. Cada evento se procesa una sola vez por cola aunque llegue
  * repetido (tabla `processed_events`); si el handler falla, se reintenta hasta 5 veces con espera
  * creciente y después queda en `<cola>.dead` con el último error en un header. Igual, los handlers
  * tienen que ser idempotentes: si falla justo después de hacer su trabajo, el evento se reintenta.
@@ -210,8 +214,16 @@ export class RabbitMqService implements OnApplicationBootstrap, OnApplicationShu
       this.logger.warn(`Canal del consumer ${consumer.queue}: ${err.message}`),
     );
     await channel.prefetch(CONSUMER_PREFETCH);
+    // Cadena de promesas: cada mensaje empieza cuando terminó el anterior.
+    let queue: Promise<void> = Promise.resolve();
     await channel.consume(consumer.queue, (msg) => {
-      if (msg) void this.handleDelivery(channel, consumer, msg);
+      if (!msg) return;
+      queue = queue
+        .then(() => this.handleDelivery(channel, consumer, msg))
+        // Si falla algo fuera del handler (ej. el canal se cerró), la cadena sigue con el próximo.
+        .catch((error: unknown) =>
+          this.logger.error(`${consumer.queue}: error procesando un mensaje`, error as Error),
+        );
     });
     this.logger.log(`Consumiendo ${consumer.queue}`);
   }

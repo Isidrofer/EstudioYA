@@ -12,6 +12,8 @@ import { groupBelowMinimum } from './booking-rules';
 
 const HOUR = 3_600_000;
 const BATCH = 500;
+/** Cuánto antes de la clase se le recuerda al alumno (BE-06). */
+export const CLASS_REMINDER_HOURS = 24;
 const TEACHER_DID_NOT_CONFIRM = 'El profesor no confirmó el pago antes del inicio de la clase.';
 const GROUP_BELOW_MINIMUM = 'La clase grupal no llegó al mínimo de alumnos 24 h antes del inicio.';
 
@@ -20,6 +22,7 @@ export interface BookingJobsResult {
   reminded: number;
   cancelledUnconfirmed: number;
   cancelledGroups: number;
+  classReminders: number;
 }
 
 /**
@@ -32,6 +35,8 @@ export interface BookingJobsResult {
  * 3. Al inicio de la clase, cancelar las `PAYMENT_REPORTED` sin confirmar: `CANCELLED` por `SYSTEM`,
  *    con devolución; cuenta como cancelación del profesor (BR-12).
  * 4. 24 h antes, cancelar las grupales que no llegan a `minStudents` y cerrar el horario (BR-13).
+ * 5. 24 h antes, recordar la clase confirmada al alumno (BE-06), una sola vez. Va después de 4 para
+ *    no recordar una grupal que se acaba de cancelar.
  *
  * Los emails los manda BE-06 a partir de los eventos del outbox.
  */
@@ -50,6 +55,7 @@ export class BookingJobsService {
       reminded: await this.remindUnconfirmed(now),
       cancelledUnconfirmed: await this.cancelUnconfirmedAtStart(now),
       cancelledGroups: await this.cancelGroupsBelowMinimum(now),
+      classReminders: await this.remindUpcomingClasses(now),
     };
   }
 
@@ -83,6 +89,31 @@ export class BookingJobsService {
         await tx.outboxEvent.createMany({
           data: rows.map((r) => ({
             routingKey: 'booking.confirmation_reminder',
+            payload: { bookingId: r.id },
+          })),
+        });
+      }
+      return rows.length;
+    });
+  }
+
+  /**
+   * 5. Recordatorio de la clase al alumno, cuando faltan 24 h o menos. Solo para las que ya estaban
+   * confirmadas 24 h antes: si se confirmó más tarde, el email de confirmación ya hace de recordatorio.
+   */
+  async remindUpcomingClasses(now = new Date()): Promise<number> {
+    const until = new Date(now.getTime() + CLASS_REMINDER_HOURS * HOUR);
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        UPDATE bookings SET "classReminderAt" = ${now}, "updatedAt" = ${now}
+        WHERE status = 'CONFIRMED' AND "classReminderAt" IS NULL
+          AND "startsAt" > ${now} AND "startsAt" <= ${until}
+          AND "confirmedAt" <= "startsAt" - make_interval(hours => ${CLASS_REMINDER_HOURS})
+        RETURNING id`;
+      if (rows.length > 0) {
+        await tx.outboxEvent.createMany({
+          data: rows.map((r) => ({
+            routingKey: 'booking.class_reminder',
             payload: { bookingId: r.id },
           })),
         });

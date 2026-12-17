@@ -100,6 +100,7 @@ Cada módulo vive en `apps/api/src/modules/<nombre>/` con su controller, service
 | `reviews` | Reseñas y recálculo de puntaje | ⬜ |
 | `support` | FAQ y tickets de contacto, incluida su gestión desde el admin (`/admin/faq`, `/admin/support/tickets`) | 🟨 |
 | `admin` | Revisión manual de solicitudes de profesores. Pendiente: configuración y moderación (la gestión de soporte y FAQ vive en `support`) | ✅ |
+| `notifications` | Emails transaccionales (BE-06): `EmailNotificationsService` consume `notifications.email`, lee el estado actual de la base, arma el email con plantillas propias (`email-templates.ts`, texto y HTML) y lo manda por SMTP con `MailerService` (nodemailer). Ver §9, *Emails* | ✅ |
 | `messaging` | Conexión con RabbitMQ, topología, publicador del outbox y base para los consumers (reintentos, dead-letter y deduplicación) — BE-05. Vive en `src/messaging/` (transversal, global) | ✅ |
 
 **Regla de dependencias:** un módulo usa a otro solo a través de su `Service` exportado o de eventos. Nunca consulta directamente las tablas de otro módulo.
@@ -397,16 +398,38 @@ Implementada en `apps/api/src/messaging/` (BE-05): `RabbitMqService` (conexión 
 | Errores | Exchange `estudioya.dlx` (`topic`) y una cola `<cola>.dead` por cola, para revisión manual. Llegan los mensajes que fallaron 5 reintentos (con el último error en el header `x-estudioya-error`) y los que no cumplen el contrato |
 | Colas de la aplicación | Durables, con `x-dead-letter-exchange = estudioya.dlx` y `x-dead-letter-routing-key = <cola>` |
 | Reintentos por mensaje | Hasta 5 (5 s, 30 s, 2 min, 10 min, 30 min), contados en el header `x-estudioya-attempt`; después, a `<cola>.dead` |
-| Consumers | `RabbitMqService.consume(cola, handler)`, un canal por consumer, `prefetch` 10. Cada evento se procesa una vez por cola aunque llegue repetido (`processed_events`) |
+| Consumers | `RabbitMqService.consume(cola, handler)`, un canal por consumer, `prefetch` 10. Los mensajes de una cola se procesan de a uno y en el orden en que llegan. Cada evento se procesa una vez por cola aunque llegue repetido (`processed_events`) |
 
 | Cola | Routing key(s) | Productor | Consumidor / acción | Estado |
 |---|---|---|---|---|
-| `notifications.email` | `teacher.approved`, `teacher.rejected`, `booking.created`, `booking.payment_reported`, `booking.confirmed`, `booking.rejected`, `booking.cancelled`, `booking.expired`, `booking.confirmation_reminder`, `booking.refund_done`, `support.ticket.created` | `admin`, `bookings`, `support` | Envía el email correspondiente (BE-06) | Declarada; los eventos se acumulan hasta que llegue el consumer de BE-06 |
+| `notifications.email` | `teacher.approved`, `teacher.rejected`, `booking.created`, `booking.payment_reported`, `booking.confirmed`, `booking.rejected`, `booking.cancelled`, `booking.expired`, `booking.confirmation_reminder`, `booking.refund_done`, `booking.class_reminder`, `support.ticket.created` | `admin`, `bookings`, `support` | `EmailNotificationsService` (BE-06) manda el email correspondiente (ver *Emails*) | Activa (si hay `SMTP_HOST`) |
 | `subscriptions.webhook` | `subscription.webhook.received` | `subscriptions` (controller del webhook) | Consulta la suscripción y sus pagos en Mercado Pago y actualiza `subscriptions` y `subscription_payments` | Con SUB-03 |
 | `ratings.recalculate` | `review.created`, `booking.completed`, `booking.cancelled` | `reviews`, `bookings` | Recalcula estadísticas y `rankingScore` del profesor | Con BE-09 |
 | `chat.moderation` | `message.created` | `chat` | Revisión asíncrona de mensajes (patrones que el filtro síncrono no detecta) | Con BE-10 |
 
 > El vencimiento de reservas, el recordatorio al profesor y las cancelaciones de BR-12 y BR-13 **no** usan una cola con TTL (la cola `bookings.expire` del diseño original): los hace el job `BookingJobsScheduler` (ver *Jobs programados*), que es idempotente y no depende de que RabbitMQ esté arriba. Los eventos que escribe sí pasan por la mensajería.
+
+**Emails** (BE-06, `src/modules/notifications/`)
+
+| Evento | Email a | Asunto (ejemplo) |
+|---|---|---|
+| `teacher.approved` | Profesor | ¡Aprobamos tu solicitud de profesor! |
+| `teacher.rejected` | Profesor, con el motivo | Revisamos tu solicitud de profesor |
+| `booking.created` | Profesor | Nueva reserva de Ana García · Contabilidad I |
+| `booking.payment_reported` | Profesor (solo el primer aviso) | Ana García avisó que te transfirió $ 15.000 |
+| `booking.confirmation_reminder` | Profesor, si todavía no confirmó (BR-12) | Recordatorio: confirmá el pago de Ana García |
+| `booking.confirmed` | Alumno | Clase confirmada: Contabilidad I, jueves 17 de diciembre a las 18:00 |
+| `booking.rejected` | Alumno, con el motivo | Lucía Pérez rechazó tu reserva de Contabilidad I |
+| `booking.cancelled` | La otra parte; si canceló el sistema (BR-12, BR-13) o soporte, los dos. Con devolución: al alumno le dice que se la transfieren y al profe que la tiene que hacer | Clase cancelada: Contabilidad I con Lucía Pérez |
+| `booking.expired` | Alumno | Se venció tu reserva de Contabilidad I |
+| `booking.refund_done` | Alumno | Lucía Pérez te devolvió $ 15.000 |
+| `booking.class_reminder` | Alumno, 24 h antes, si la clase sigue confirmada | Recordatorio: tu clase de Contabilidad I es el jueves 17 de diciembre a las 18:00 |
+| `support.ticket.created` | Quien escribió (acuse de recibo) | Recibimos tu consulta: … |
+
+- Cada email se registra en `email_deliveries` (evento + plantilla): si un evento se reintenta porque falló un segundo email, el primero no se repite. Se guarda 90 días.
+- No se manda a usuarios suspendidos o borrados, ni por eventos de hace más de 72 h (ej. una cola que se juntó mientras no había SMTP).
+- Los emails nunca incluyen el alias ni el titular de la cuenta del profesor (BR-20): para pagar, el alumno entra a su reserva. Lo que escriben los usuarios (nombres, motivos, asuntos) se escapa en el HTML.
+- La cola se procesa de a un mensaje, en orden (ej. "clase cancelada" antes que "te devolvieron la plata").
 
 **Contrato de los mensajes** (envoltorio común, JSON):
 
@@ -435,7 +458,7 @@ Los trabajos periódicos corren dentro de la API con timers, sin depender de Rab
 | Job | Cuándo | Qué hace |
 |---|---|---|
 | Generación de horarios (`SlotGenerationScheduler`, BE-02) | Al arrancar la API (10 s después) y todos los días a las 03:00 (Argentina) | `SlotGenerationService.syncAll()`: para cada profesor aprobado con agenda, crea los horarios que faltan hasta 28 días adelante, actualiza precio, cupos y link de los que no tienen reservas, y quita los que ya no están en la agenda. Nunca borra ni cambia el precio de un horario con reservas activas, ni vuelve a abrir uno cerrado a propósito (`blockRegeneration`). Idempotente y con un lock por profesor (`pg_advisory_xact_lock`), así que puede correr en varias instancias a la vez |
-| Reservas (`BookingJobsScheduler`, BE-08) | Cada minuto | `BookingJobsService.runAll()`: (1) pasa a `EXPIRED` las `PENDING_PAYMENT` con el plazo vencido (BR-06) y sincroniza a sus profesores; (2) a las 24 h de un aviso de pago sin confirmar, escribe `booking.confirmation_reminder` una sola vez (`confirmationReminderAt`, BR-12); (3) al inicio de la clase cancela las `PAYMENT_REPORTED` sin confirmar (`cancelledBy = SYSTEM`, con devolución; cuenta como cancelación del profesor, BR-12); (4) 24 h antes cancela las grupales con `minStudents > 1` que no llegan al mínimo, con devolución a quien había pagado, y cierra el horario con `blockRegeneration` (BR-13). Cada cambio va condicionado al estado anterior, así que es idempotente |
+| Reservas (`BookingJobsScheduler`, BE-08) | Cada minuto | `BookingJobsService.runAll()`: (1) pasa a `EXPIRED` las `PENDING_PAYMENT` con el plazo vencido (BR-06) y sincroniza a sus profesores; (2) a las 24 h de un aviso de pago sin confirmar, escribe `booking.confirmation_reminder` una sola vez (`confirmationReminderAt`, BR-12); (3) al inicio de la clase cancela las `PAYMENT_REPORTED` sin confirmar (`cancelledBy = SYSTEM`, con devolución; cuenta como cancelación del profesor, BR-12); (4) 24 h antes cancela las grupales con `minStudents > 1` que no llegan al mínimo, con devolución a quien había pagado, y cierra el horario con `blockRegeneration` (BR-13); (5) 24 h antes escribe `booking.class_reminder` para las confirmadas, una sola vez (`classReminderAt`), salvo que se hayan confirmado ya dentro de esas 24 h (el email de confirmación hace de recordatorio) — BE-06. Cada cambio va condicionado al estado anterior, así que es idempotente |
 
 ## 10. Variables de entorno
 
@@ -454,7 +477,8 @@ Plantilla completa en [`.env.example`](../.env.example). Nunca se sube `.env`.
 | `MP_PLATFORM_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Mercado Pago Suscripciones (cuenta de EstudioYA) |
 | `MP_APP_ID`, `MP_CLIENT_SECRET` | Datos de la aplicación de Mercado Pago. SUB-01 confirma si las suscripciones los necesitan |
 | `MP_OAUTH_REDIRECT_URL`, `TOKEN_ENCRYPTION_KEY` | Solo los usa el spike de ADR 0002 (OAuth de vendedores). Se quitan en SUB-01 |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | Email |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | Email (Mailpit en desarrollo). Sin `SMTP_HOST` no se mandan emails y los eventos esperan en la cola |
+| `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | Credenciales del proveedor de email en producción; `SMTP_SECURE=true` para TLS directo (puerto 465) |
 
 ## 11. Seguridad
 
