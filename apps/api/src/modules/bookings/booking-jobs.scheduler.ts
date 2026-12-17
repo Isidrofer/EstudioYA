@@ -35,9 +35,12 @@ export class BookingJobsScheduler implements OnApplicationBootstrap, OnApplicati
     this.running = true;
     try {
       const r = await this.jobs.runAll();
-      if (r.expired + r.reminded + r.cancelledUnconfirmed + r.cancelledGroups > 0) {
+      if (
+        r.expired + r.reminded + r.cancelledUnconfirmed + r.cancelledGroups + r.classReminders >
+        0
+      ) {
         this.logger.log(
-          `Reservas: ${r.expired} vencidas, ${r.reminded} recordatorios, ${r.cancelledUnconfirmed} canceladas sin confirmar, ${r.cancelledGroups} grupales canceladas`,
+          `Reservas: ${r.expired} vencidas, ${r.reminded} recordatorios de pago, ${r.cancelledUnconfirmed} canceladas sin confirmar, ${r.cancelledGroups} grupales canceladas, ${r.classReminders} recordatorios de clase`,
         );
       }
     } catch (error) {

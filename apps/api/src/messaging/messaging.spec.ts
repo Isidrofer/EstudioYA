@@ -109,6 +109,7 @@ describe('topología', () => {
         'booking.expired',
         'booking.confirmation_reminder',
         'booking.refund_done',
+        'booking.class_reminder',
         'support.ticket.created',
       ]),
     );

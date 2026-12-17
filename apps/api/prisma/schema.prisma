@@ -346,6 +346,8 @@ model Booking {
   paymentReceiptSizeBytes Int?
   /// Cuándo se le recordó al profesor que confirme un pago informado hace 24 h (BR-12). Una sola vez.
   confirmationReminderAt  DateTime?     @db.Timestamptz(3)
+  /// Cuándo se mandó el recordatorio de la clase al alumno (BE-06), para mandarlo una sola vez.
+  classReminderAt         DateTime?     @db.Timestamptz(3)
   confirmedAt             DateTime?     @db.Timestamptz(3)
   rejectedAt              DateTime?     @db.Timestamptz(3)
   rejectionReason         String?
@@ -369,6 +371,7 @@ model Booking {
   @@index([slotId, status])
   @@index([status, paymentDueAt])
   @@index([status, paymentReportedAt])
+  @@index([status, classReminderAt, startsAt])
   @@map("bookings")
 }
 
@@ -526,4 +529,21 @@ model ProcessedEvent {
   @@id([consumer, eventId])
   @@index([processedAt])
   @@map("processed_events")
+}
+
+/// Emails ya enviados por cada evento (BE-06). Un evento puede generar varios emails (ej. una
+/// cancelación avisa al alumno y al profesor): si el envío de uno falla y el evento se reintenta,
+/// los que ya salieron no se repiten. También sirve de registro de lo que se mandó.
+model EmailDelivery {
+  /// `eventId` del evento que generó el email (id de la fila de `outbox_events`).
+  eventId   String   @db.Uuid
+  /// Plantilla, ej. "booking.cancelled.teacher".
+  template  String
+  /// Destinatario. Se guarda para soporte; se borra a los 90 días.
+  recipient String
+  sentAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([eventId, template])
+  @@index([sentAt])
+  @@map("email_deliveries")
 }
