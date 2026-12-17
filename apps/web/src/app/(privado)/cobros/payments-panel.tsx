@@ -11,10 +11,9 @@
  */
 import type { BookingDto } from "@estudioya/shared";
 import { InboxIcon, RotateCcwIcon } from "lucide-react";
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { NotATeacher } from "@/components/teachers/not-a-teacher";
+import { Button } from "@/components/ui/button";
 import {
   TEACHER_LIST_PAGE_SIZE,
   usePaymentInfo,
@@ -187,28 +186,6 @@ function PendingRefunds() {
   );
 }
 
-function NotATeacher({ underReview }: { underReview: boolean }) {
-  return (
-    <div className="mx-auto max-w-xl px-4 py-16 text-center">
-      <h1 className="text-2xl font-bold text-brand-navy">Cobros</h1>
-      <p className="mt-3 text-muted-foreground">
-        {underReview
-          ? "Vas a poder cargar tus datos de cobro y recibir pagos cuando aprobemos tu solicitud."
-          : "Esta sección es para profesores. Si querés dar clases, completá tu solicitud."}
-      </p>
-      <Link
-        href="/quiero-ser-profesor"
-        className={cn(
-          buttonVariants({ size: "lg" }),
-          "mt-6 bg-brand-orange-strong px-4 font-semibold text-white hover:opacity-90",
-        )}
-      >
-        {underReview ? "Ver mi solicitud" : "Quiero ser profesor"}
-      </Link>
-    </div>
-  );
-}
-
 export default function PaymentsPanel() {
   const info = usePaymentInfo();
 
@@ -227,7 +204,15 @@ export default function PaymentsPanel() {
 
   if (info.isError) {
     const status = isApiError(info.error) ? info.error.status : 0;
-    if (status === 404 || status === 409) return <NotATeacher underReview={status === 409} />;
+    if (status === 404 || status === 409) {
+      return (
+        <NotATeacher
+          title="Cobros"
+          underReview={status === 409}
+          underReviewText="Vas a poder cargar tus datos de cobro y recibir pagos cuando aprobemos tu solicitud."
+        />
+      );
+    }
     return (
       <div role="alert" className="mx-auto max-w-xl space-y-3 px-4 py-16 text-center">
         <p className="text-muted-foreground">No pudimos cargar tus cobros.</p>

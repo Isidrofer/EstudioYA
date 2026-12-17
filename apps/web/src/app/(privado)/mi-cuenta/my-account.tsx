@@ -60,14 +60,14 @@ export default function MyAccount() {
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {user.role === "TEACHER"
-              ? "Mirá el estado de tu solicitud de profesor."
+              ? "Editá tu foto, tu presentación, tus materias y tus precios."
               : "Si sos estudiante avanzado o graduado, completá tu solicitud para ser profesor."}
           </p>
           <Link
-            href="/quiero-ser-profesor"
+            href={user.role === "TEACHER" ? "/mi-perfil" : "/quiero-ser-profesor"}
             className={cn(buttonVariants({ size: "lg" }), "mt-4 bg-brand-orange-strong font-semibold text-white hover:opacity-90")}
           >
-            {user.role === "TEACHER" ? "Ver mi solicitud" : "Quiero ser profesor"}
+            {user.role === "TEACHER" ? "Editar mi perfil" : "Quiero ser profesor"}
           </Link>
         </div>
       )}

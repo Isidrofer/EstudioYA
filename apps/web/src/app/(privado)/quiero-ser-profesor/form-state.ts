@@ -3,18 +3,19 @@
  *
  * El usuario escribe los precios en pesos y el año como texto; acá se convierten a lo que espera
  * `teacherApplicationSchema` (centavos y números). Las reglas salen de `@estudioya/shared`
- * (`teacherApplicationSchema`, `isPriceInRange`, `PRICE_RANGE_CENTS`): no se duplican.
+ * (`teacherApplicationSchema`) y de `lib/prices.ts` (rango y BR-04, igual que en "Mi perfil"):
+ * no se duplican.
  */
 import {
-  PRICE_RANGE_CENTS,
-  formatArs,
-  isPriceInRange,
   teacherApplicationSchema,
   type TeacherApplicationDto,
   type TeacherApplicationInput,
   type TeacherType,
 } from "@estudioya/shared";
 import { isApiError } from "@/lib/api";
+import { centsToPesosText, offerPriceErrors, pesosToCents } from "@/lib/prices";
+
+export { pesosToCents };
 
 export interface SubjectOfferValues {
   subjectId: string;
@@ -47,7 +48,6 @@ export const EMPTY_VALUES: ApplicationValues = {
  */
 export type ErrorMap = Record<string, string>;
 
-const centsToPesos = (cents: number | null) => (cents === null ? "" : String(cents / 100));
 
 export function valuesFromDto(dto: TeacherApplicationDto): ApplicationValues {
   return {
@@ -58,18 +58,10 @@ export function valuesFromDto(dto: TeacherApplicationDto): ApplicationValues {
     bio: dto.bio ?? "",
     subjects: dto.subjects.map((s) => ({
       subjectId: s.subjectId,
-      individual: centsToPesos(s.individualPriceCents),
-      group: centsToPesos(s.groupPriceCents),
+      individual: centsToPesosText(s.individualPriceCents),
+      group: centsToPesosText(s.groupPriceCents),
     })),
   };
-}
-
-/** "15.000" o "$ 15000" → 1500000 centavos. Vacío → `undefined`. Texto inválido → `NaN`. */
-export function pesosToCents(text: string): number | undefined {
-  const cleaned = text.replace(/[$\s.]/g, "");
-  if (cleaned === "") return undefined;
-  if (!/^\d+$/.test(cleaned)) return Number.NaN;
-  return Number(cleaned) * 100;
 }
 
 /** Arma el cuerpo del `PUT /teacher-applications/me`. Se valida después con el schema. */
@@ -136,29 +128,9 @@ export function validateSubjects(values: ApplicationValues): ErrorMap {
   }
 
   values.subjects.forEach((s, i) => {
-    const individual = pesosToCents(s.individual);
-    const group = pesosToCents(s.group);
-    const indKey = `subjects.${i}.individualPriceCents`;
-    const groupKey = `subjects.${i}.groupPriceCents`;
-
-    if (individual === undefined && group === undefined) {
-      errors[indKey] = "Indicá al menos un precio (individual o grupal).";
-      return;
-    }
-    if (individual !== undefined) {
-      const r = PRICE_RANGE_CENTS.INDIVIDUAL;
-      if (Number.isNaN(individual)) errors[indKey] = "Escribí solo números, sin centavos.";
-      else if (!isPriceInRange("INDIVIDUAL", individual))
-        errors[indKey] = `Tiene que estar entre ${formatArs(r.min)} y ${formatArs(r.max)}.`;
-    }
-    if (group !== undefined) {
-      const r = PRICE_RANGE_CENTS.GROUP;
-      if (Number.isNaN(group)) errors[groupKey] = "Escribí solo números, sin centavos.";
-      else if (!isPriceInRange("GROUP", group))
-        errors[groupKey] = `Tiene que estar entre ${formatArs(r.min)} y ${formatArs(r.max)}.`;
-      else if (individual !== undefined && !Number.isNaN(individual) && group >= individual)
-        errors[groupKey] = "El precio grupal por alumno debe ser menor que el individual.";
-    }
+    const priceErrors = offerPriceErrors(s.individual, s.group);
+    if (priceErrors.individual) errors[`subjects.${i}.individualPriceCents`] = priceErrors.individual;
+    if (priceErrors.group) errors[`subjects.${i}.groupPriceCents`] = priceErrors.group;
   });
 
   // Lo que el schema detecte y no esté cubierto arriba (ej. más de 30 materias, materia repetida).
