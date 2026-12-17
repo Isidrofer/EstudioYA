@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { HealthController } from './health/health.controller';
+import { MessagingModule } from './messaging/messaging.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AvailabilityModule } from './modules/availability/availability.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
@@ -14,7 +15,7 @@ import { PrismaModule } from './prisma/prisma.module';
 
 /**
  * Módulo raíz. Los módulos de dominio viven en src/modules/.
- * Pendientes: users, availability, bookings, payments, chat, reviews.
+ * Pendientes: payments (suscripciones), chat, reviews.
  * Ver docs/ARCHITECTURE.md, sección 4.
  */
 @Module({
@@ -23,6 +24,7 @@ import { PrismaModule } from './prisma/prisma.module';
     // Límite general: 120 solicitudes por minuto (ARCHITECTURE §6, regla 22).
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     PrismaModule,
+    MessagingModule,
     AuthModule,
     CatalogModule,
     TeachersModule,

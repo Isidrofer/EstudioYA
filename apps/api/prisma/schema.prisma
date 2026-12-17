@@ -513,3 +513,17 @@ model OutboxEvent {
   @@index([publishedAt, createdAt])
   @@map("outbox_events")
 }
+
+/// Eventos que ya procesó cada consumer de RabbitMQ (BE-05): si un evento llega dos veces
+/// (la entrega es "al menos una vez"), el consumer lo descarta. Se borran a los 30 días.
+model ProcessedEvent {
+  /// Nombre de la cola del consumer (ej. "notifications.email").
+  consumer    String
+  /// `eventId` del envoltorio = id de la fila de `outbox_events`.
+  eventId     String   @db.Uuid
+  processedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([consumer, eventId])
+  @@index([processedAt])
+  @@map("processed_events")
+}

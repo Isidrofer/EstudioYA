@@ -37,7 +37,7 @@ erDiagram
   users ||--o{ support_tickets : abre
 ```
 
-Tablas independientes: `faqs`, `platform_settings`, `webhook_events`, `outbox_events`.
+Tablas independientes: `faqs`, `platform_settings`, `webhook_events`, `outbox_events`, `processed_events`.
 
 ## Restricciones críticas (integridad en la base, no solo en el código)
 
@@ -141,6 +141,7 @@ Ver [CONTRIBUTING.md](../CONTRIBUTING.md#migraciones-de-base-de-datos). Procedim
 | `weekly_availability` | 2026-12-16 | BE-01. Tabla `weekly_availability` (agenda semanal del profesor) con sus `CHECK` y la restricción `EXCLUDE` contra bloques solapados del mismo día. Solo clases virtuales (BR-24): se quitan `modality` y `location` de `availability_slots` y el enum `Modality` |
 | `generated_slots` | 2026-12-16 | BE-02. `availability_slots.fromWeeklyAgenda` (los genera la agenda) e índice `(teacherProfileId, status, startsAt)` |
 | `transfer_payment_flow` | 2026-12-16 | BE-08. `availability_slots.blockRegeneration` (horario cerrado a propósito que la agenda no regenera), `bookings.confirmationReminderAt` (recordatorio de BR-12 ya enviado) e índice `(status, paymentReportedAt)` para el job de reservas |
+| `processed_events` | 2026-12-17 | BE-05. Tabla `processed_events` (`consumer`, `eventId`, `processedAt`; clave `consumer + eventId`): eventos que ya procesó cada consumer de RabbitMQ, para descartar los repetidos. Se borran a los 30 días |
 
 **Datos de prueba:** `npm run db:seed` carga facultades y materias de ejemplo (`apps/api/prisma/seed.ts`). Es idempotente (upsert por `slug`). Hay que reemplazar el contenido por el de la universidad real antes de lanzar.
 
